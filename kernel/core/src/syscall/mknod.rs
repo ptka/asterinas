@@ -65,6 +65,7 @@ pub(super) fn sys_mknodat(
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_mknod(
     path_addr: Vaddr,
     mode: u16,

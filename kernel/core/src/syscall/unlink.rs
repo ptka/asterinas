@@ -58,6 +58,7 @@ pub(super) fn sys_unlinkat(
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_unlink(path_addr: Vaddr, ctx: &Context) -> Result<SyscallReturn> {
     sys_unlinkat(AT_FDCWD, path_addr, 0, ctx)
 }

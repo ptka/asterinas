@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 /// A FUSE request identifier (`unique`) exchanged on the protocol.
 ///
@@ -87,13 +87,13 @@ impl FuseGeneration {
 /// tracks the same count on the client side so that the accumulated value can
 /// be sent back via `FUSE_FORGET` when the inode is dropped.
 #[repr(transparent)]
-pub struct LookupCount(AtomicU64);
+pub struct LookupCount(AtomicUsize);
 
 impl LookupCount {
     /// Creates a counter seeded with the lookup reference carried by an
     /// [`crate::EntryReply`] reply.
     pub const fn initial() -> Self {
-        Self(AtomicU64::new(1))
+        Self(AtomicUsize::new(1))
     }
 
     /// Acquires one lookup reference after receiving an `EntryReply` reply.
@@ -103,6 +103,6 @@ impl LookupCount {
 
     /// Returns the value to pass to `FUSE_FORGET` and clears the counter.
     pub fn drain(&self) -> u64 {
-        self.0.swap(0, Ordering::AcqRel)
+        self.0.swap(0, Ordering::AcqRel) as u64
     }
 }

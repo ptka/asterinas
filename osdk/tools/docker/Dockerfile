@@ -56,11 +56,45 @@ RUN wget -O qemu.tar.xz https://download.qemu.org/qemu-10.2.1.tar.xz \
     && tar xf qemu.tar.xz --strip-components=1 -C /root/qemu \
     && rm qemu.tar.xz
 WORKDIR /root/qemu
-RUN ./configure --target-list=x86_64-softmmu,riscv64-softmmu,loongarch64-softmmu,aarch64-softmmu --prefix=/usr/local/qemu --enable-slirp --enable-numa \
+RUN ./configure --target-list=x86_64-softmmu,riscv32-softmmu,riscv64-softmmu,loongarch64-softmmu,aarch64-softmmu --prefix=/usr/local/qemu --enable-slirp --enable-numa \
     && make -j \
     && make install
 WORKDIR /root
 RUN rm -rf /root/qemu
+
+#= Build OpenSBI ==============================================================
+
+FROM build-base AS build-opensbi
+
+RUN apt update && apt-get install -y --no-install-recommends \
+    device-tree-compiler \
+    pkg-config
+RUN apt clean && rm -rf /var/lib/apt/lists/*
+
+FROM build-opensbi AS opensbi
+
+# Install OpenSBI for RISC-V boot
+# We build OpenSBI for both riscv32 and riscv64
+WORKDIR /root
+
+# Install RISC-V toolchains
+RUN apt update && apt-get install -y --no-install-recommends \
+    gcc-riscv32-linux-gnu gcc-riscv64-linux-gnu
+RUN apt clean && rm -rf /var/lib/apt/lists/*
+
+# Build OpenSBI for riscv64
+RUN git clone --depth 1 --branch v1.5 https://github.com/riscv-software-consortium/opensbi.git
+WORKDIR /root/opensbi
+RUN make -j PLATFORM=generic CROSS_COMPILE=riscv64-linux-gnu-
+RUN mkdir -p /usr/share/opensbi && cp build/platform/generic/firmware/fw_dynamic.bin /usr/share/opensbi/opensbi-riscv64-generic-fw_dynamic.bin
+RUN make clean
+
+# Build OpenSBI for riscv32
+RUN make -j PLATFORM=generic CROSS_COMPILE=riscv64-linux-gnu- RISCV_XLEN=32
+RUN cp build/platform/generic/firmware/fw_dynamic.bin /usr/share/opensbi/opensbi-riscv32-generic-fw_dynamic.bin
+
+WORKDIR /root
+RUN rm -rf /root/opensbi
 
 #= Build OVMF =================================================================
 
@@ -210,6 +244,7 @@ RUN curl https://sh.rustup.rs -sSf | \
     && rustup component add rust-src rustc-dev llvm-tools-preview \
     && rustup target add \
         x86_64-unknown-none \
+        riscv32imac-unknown-none-elf \
         riscv64imac-unknown-none-elf \
         loongarch64-unknown-none-softfloat \
         aarch64-unknown-none-softfloat
@@ -243,6 +278,9 @@ ENV LD_LIBRARY_PATH="/usr/local/qemu/lib/${TARGETARCH}-linux-gnu${LD_LIBRARY_PAT
 # Install OVMF built from the previous stages
 COPY --from=ovmf /root/edk2/Build/OvmfX64/RELEASE_GCC5/FV/ /root/ovmf/release
 COPY --from=ovmf /root/edk2/Build/MicrovmX64/RELEASE_GCC5/FV/ /root/ovmf/release/microvm/
+
+# Install OpenSBI built from the previous stages
+COPY --from=opensbi /usr/share/opensbi /usr/share/opensbi
 
 # Install GRUB built from the previous stages
 COPY --from=grub /usr/local/grub /usr/local/grub

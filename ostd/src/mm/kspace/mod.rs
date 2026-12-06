@@ -62,18 +62,31 @@ use crate::{
     task::disable_preempt,
 };
 
-// The shortest supported address width is 39 bits. So the literal
-// values are written for 39 bits address width and we adjust the values
-// by arithmetic left shift.
+// The shortest supported address width is 39 bits for 64-bit systems, 32 bits for 32-bit systems.
+// So the literal values are written for 39 bits address width and we adjust the values
+// by arithmetic left shift (except for riscv32 which uses 32-bit values).
+#[cfg(target_arch = "riscv32")]
+const_assert!(PagingConsts::ADDRESS_WIDTH >= 32);
+#[cfg(not(target_arch = "riscv32"))]
 const_assert!(PagingConsts::ADDRESS_WIDTH >= 39);
+#[cfg(target_arch = "riscv32")]
+#[allow(dead_code)]
+const ADDR_WIDTH_SHIFT: usize = 0;
+#[cfg(not(target_arch = "riscv32"))]
+#[allow(dead_code)]
 const ADDR_WIDTH_SHIFT: usize = PagingConsts::ADDRESS_WIDTH - 39;
 
 /// Start of the kernel address space.
-#[cfg(not(target_arch = "loongarch64"))]
+#[cfg(target_arch = "riscv32")]
+pub(super) const KERNEL_BASE_VADDR: Vaddr = 0xc000_0000;
+#[cfg(all(not(target_arch = "loongarch64"), not(target_arch = "riscv32")))]
 pub(super) const KERNEL_BASE_VADDR: Vaddr = 0xffff_ffc0_0000_0000 << ADDR_WIDTH_SHIFT;
 #[cfg(target_arch = "loongarch64")]
 pub(super) const KERNEL_BASE_VADDR: Vaddr = 0x9000_0000_0000_0000;
 /// End of the kernel address space (non inclusive).
+#[cfg(target_arch = "riscv32")]
+pub(super) const KERNEL_END_VADDR: Vaddr = 0xffff_ffff;
+#[cfg(not(target_arch = "riscv32"))]
 pub(super) const KERNEL_END_VADDR: Vaddr = 0xffff_ffff_ffff_0000;
 
 /// The maximum virtual address of user space (non inclusive).
@@ -85,6 +98,9 @@ pub(super) const KERNEL_END_VADDR: Vaddr = 0xffff_ffff_ffff_0000;
 /// for some x86_64 CPUs' bugs. See
 /// <https://github.com/torvalds/linux/blob/480e035fc4c714fb5536e64ab9db04fedc89e910/arch/x86/include/asm/page_64.h#L68-L78>
 /// for the rationale.
+#[cfg(target_arch = "riscv32")]
+pub const MAX_USERSPACE_VADDR: Vaddr = 0x4000_0000 - PAGE_SIZE;
+#[cfg(not(target_arch = "riscv32"))]
 pub const MAX_USERSPACE_VADDR: Vaddr = (0x0000_0040_0000_0000 << ADDR_WIDTH_SHIFT) - PAGE_SIZE;
 
 /// The kernel address space.
@@ -98,7 +114,7 @@ pub const KERNEL_VADDR_RANGE: Range<Vaddr> = KERNEL_BASE_VADDR..KERNEL_END_VADDR
 /// On RISC-V, the bootstrap computes this offset from the actual load address.
 /// Other architectures currently use a fixed offset.
 pub(crate) fn kernel_loaded_offset() -> usize {
-    #[cfg(target_arch = "riscv64")]
+    #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
     {
         unsafe extern "C" {
             static __kernel_loaded_offset: usize;
@@ -107,7 +123,7 @@ pub(crate) fn kernel_loaded_offset() -> usize {
         // is never modified afterwards. APs are started after initialization.
         unsafe { __kernel_loaded_offset }
     }
-    #[cfg(not(target_arch = "riscv64"))]
+    #[cfg(not(any(target_arch = "riscv32", target_arch = "riscv64")))]
     {
         KERNEL_CODE_BASE_VADDR
     }
@@ -120,17 +136,28 @@ const KERNEL_CODE_BASE_VADDR: usize = 0xffff_ffff_0000_0000;
 #[cfg(target_arch = "loongarch64")]
 const KERNEL_CODE_BASE_VADDR: usize = 0x9000_0000_0000_0000;
 
+#[cfg(target_arch = "riscv32")]
+const FRAME_METADATA_CAP_VADDR: Vaddr = 0xe000_0000;
+#[cfg(not(target_arch = "riscv32"))]
 const FRAME_METADATA_CAP_VADDR: Vaddr = 0xffff_fff0_8000_0000 << ADDR_WIDTH_SHIFT;
+#[cfg(target_arch = "riscv32")]
+const FRAME_METADATA_BASE_VADDR: Vaddr = 0xd800_0000;
+#[cfg(not(target_arch = "riscv32"))]
 const FRAME_METADATA_BASE_VADDR: Vaddr = 0xffff_fff0_0000_0000 << ADDR_WIDTH_SHIFT;
 pub(super) const FRAME_METADATA_RANGE: Range<Vaddr> =
     FRAME_METADATA_BASE_VADDR..FRAME_METADATA_CAP_VADDR;
 
+#[cfg(target_arch = "riscv32")]
+const VMALLOC_BASE_VADDR: Vaddr = 0xd000_0000;
+#[cfg(not(target_arch = "riscv32"))]
 const VMALLOC_BASE_VADDR: Vaddr = 0xffff_ffe0_0000_0000 << ADDR_WIDTH_SHIFT;
 pub(super) const VMALLOC_VADDR_RANGE: Range<Vaddr> = VMALLOC_BASE_VADDR..FRAME_METADATA_BASE_VADDR;
 
 /// The base address of the linear mapping of all physical
 /// memory in the kernel address space.
-#[cfg(not(target_arch = "loongarch64"))]
+#[cfg(target_arch = "riscv32")]
+pub(crate) const LINEAR_MAPPING_BASE_VADDR: Vaddr = 0xc020_0000;
+#[cfg(all(not(target_arch = "loongarch64"), not(target_arch = "riscv32")))]
 pub(crate) const LINEAR_MAPPING_BASE_VADDR: Vaddr = 0xffff_ffc0_0000_0000 << ADDR_WIDTH_SHIFT;
 #[cfg(target_arch = "loongarch64")]
 pub(crate) const LINEAR_MAPPING_BASE_VADDR: Vaddr = 0x9000_0000_0000_0000;
@@ -157,6 +184,9 @@ pub(super) struct KernelPtConfig {}
 // `item_ref_from_raw` are correctly implemented with respect to the `Item` and
 // `ItemRef` types.
 unsafe impl PageTableConfig for KernelPtConfig {
+    #[cfg(target_arch = "riscv32")]
+    const TOP_LEVEL_INDEX_RANGE: Range<usize> = 512..1024;
+    #[cfg(not(target_arch = "riscv32"))]
     const TOP_LEVEL_INDEX_RANGE: Range<usize> = 256..512;
     const TOP_LEVEL_CAN_UNMAP: bool = false;
 

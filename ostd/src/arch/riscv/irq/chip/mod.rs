@@ -45,7 +45,7 @@ pub(in crate::arch) unsafe fn init_on_bsp(io_mem_builder: &IoMemAllocatorBuilder
     // here because this function is only called during PLIC initialization,
     // and we ensure that only the external interrupt bit is set without
     // affecting other interrupt sources.
-    unsafe { riscv::register::sie::set_sext() };
+    unsafe { super::super::regs::set_sext_interrupt_enable() };
 }
 
 /// Initializes application-processor-specific PLIC state.
@@ -59,7 +59,7 @@ pub(in crate::arch) unsafe fn init_on_bsp(io_mem_builder: &IoMemAllocatorBuilder
 pub(in crate::arch) unsafe fn init_on_ap() {
     // SAFETY: Accessing the `sie` CSR to enable the external interrupt is safe
     // here due to the same reasons mentioned in `init`.
-    unsafe { riscv::register::sie::set_sext() };
+    unsafe { super::super::regs::set_sext_interrupt_enable() };
 }
 
 /// An IRQ chip.

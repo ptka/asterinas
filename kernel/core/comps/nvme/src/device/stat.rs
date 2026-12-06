@@ -2,24 +2,24 @@
 
 use core::{
     fmt,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 #[derive(Debug)]
 pub(super) struct NvmeStats {
-    completed: AtomicU64,
-    submitted: AtomicU64,
-    in_flight: AtomicU64,
-    max_in_flight: AtomicU64,
+    completed: AtomicUsize,
+    submitted: AtomicUsize,
+    in_flight: AtomicUsize,
+    max_in_flight: AtomicUsize,
 }
 
 impl NvmeStats {
     pub(super) fn new() -> Self {
         Self {
-            completed: AtomicU64::new(0),
-            submitted: AtomicU64::new(0),
-            in_flight: AtomicU64::new(0),
-            max_in_flight: AtomicU64::new(0),
+            completed: AtomicUsize::new(0),
+            submitted: AtomicUsize::new(0),
+            in_flight: AtomicUsize::new(0),
+            max_in_flight: AtomicUsize::new(0),
         }
     }
 

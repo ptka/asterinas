@@ -3,7 +3,7 @@
 use alloc::{collections::BinaryHeap, sync::Arc};
 use core::{
     cmp::{self, Reverse},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use ostd::{
@@ -125,16 +125,16 @@ pub(crate) const fn nice_to_weight(nice: Nice) -> u64 {
 #[derive(Debug)]
 pub(crate) struct FairAttr {
     // Updates to the `weight` field must be serialized with the `pending_weight` lock.
-    weight: AtomicU64,
+    weight: AtomicUsize,
     pending_weight: SpinLock<u64>,
-    vruntime: AtomicU64,
+    vruntime: AtomicUsize,
 }
 
 impl FairAttr {
     pub(crate) fn new(nice: Nice) -> Self {
         let weight = nice_to_weight(nice);
         FairAttr {
-            weight: weight.into(),
+            weight: (weight as usize).into(),
             pending_weight: SpinLock::new(weight),
             vruntime: Default::default(),
         }
@@ -144,36 +144,36 @@ impl FairAttr {
         let mut pending_weight = self.pending_weight.lock();
         *pending_weight = nice_to_weight(nice);
         self.weight.store(
-            self.weight.load(Ordering::Relaxed) | HAS_PENDING,
+            self.weight.load(Ordering::Relaxed) | HAS_PENDING as usize,
             Ordering::Relaxed,
         );
     }
 
     fn update_vruntime(&self, delta: u64, weight: u64) -> u64 {
         let delta = delta * WEIGHT_0 / weight;
-        self.vruntime.fetch_add(delta, Ordering::Relaxed) + delta
+        self.vruntime.fetch_add(delta as usize, Ordering::Relaxed) as u64 + delta
     }
 
     fn fetch_weight(&self) -> (u64, u64) {
         // Synchronization is done via the `pending_weight` lock. Therefore, no additional ordering
         // is required to access the atomic variable.
         let weight = self.weight.load(Ordering::Relaxed);
-        if weight & HAS_PENDING == 0 {
-            return (weight, weight);
+        if weight & HAS_PENDING as usize == 0 {
+            return (weight as u64, weight as u64);
         }
 
         let new_weight = {
             // `pending_weight` always stores the latest weight.
             let pending_weight = self.pending_weight.lock();
-            self.weight.store(*pending_weight, Ordering::Relaxed);
+            self.weight.store(*pending_weight as usize, Ordering::Relaxed);
             *pending_weight
         };
-        let old_weight = weight & !HAS_PENDING;
+        let old_weight = weight & !HAS_PENDING as usize;
 
         // The `vruntime` field is an accumulated value, and we don't update
         // it here.
 
-        (old_weight, new_weight)
+        (old_weight as u64, new_weight)
     }
 }
 
@@ -288,8 +288,8 @@ impl SchedClassRq for FairClassRq {
 
         let vruntime = fair_attr
             .vruntime
-            .fetch_max(vruntime, Ordering::Relaxed)
-            .max(vruntime);
+            .fetch_max(vruntime as usize, Ordering::Relaxed)
+            .max(vruntime as usize) as u64;
 
         self.total_weight += weight;
         self.entities.push(Reverse(FairQueueItem(entity, vruntime)));

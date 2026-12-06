@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU32, AtomicU64};
+use core::sync::atomic::{AtomicU32, AtomicUsize};
 
 #[cfg(target_arch = "x86_64")]
 use ostd::arch::cpu::context::{FsBase, GsBase};
@@ -200,8 +200,8 @@ impl PosixThreadBuilder {
                     prof_timer_manager,
                     io_priority: AtomicU32::new(0),
                     ns_proxy: Mutex::new(Some(ns_proxy.clone())),
-                    timer_slack_ns: AtomicU64::new(default_timer_slack_ns),
-                    default_timer_slack_ns: AtomicU64::new(default_timer_slack_ns),
+                    timer_slack_ns: AtomicUsize::new(default_timer_slack_ns as usize),
+                    default_timer_slack_ns: AtomicUsize::new(default_timer_slack_ns as usize),
                     tracee_status: Once::new(),
                     tracees: Once::new(),
                     exit_code: AtomicU32::new(0),

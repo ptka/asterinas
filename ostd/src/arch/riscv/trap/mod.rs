@@ -6,7 +6,7 @@
 mod trap;
 
 use riscv::{
-    interrupt::supervisor::{Exception, Interrupt},
+    interrupt::supervisor::Interrupt,
     register::scause::Trap,
 };
 pub use trap::TrapFrame;
@@ -52,12 +52,34 @@ unsafe extern "C" fn trap_handler(f: &mut TrapFrame) {
         }
     }
 
-    let scause = riscv::register::scause::read();
-    let Ok(cause) = Trap::<Interrupt, Exception>::try_from(scause.cause()) else {
-        panic!(
-            "Cannot handle unknown trap: {:#x?}; trapframe: {:#x?}",
-            scause, f
-        );
+    let scause = super::regs::read_scause();
+    let cause_bits = scause.cause();
+    
+    // Parse cause bits: high bit indicates interrupt vs exception
+    let cause = if (scause.0 & 0x80000000) != 0 {
+        // This is an interrupt - create Trap::Interrupt variant
+        match cause_bits {
+            0 => Trap::Interrupt(Interrupt::SupervisorSoft),
+            1 => Trap::Interrupt(Interrupt::SupervisorTimer),
+            5 => Trap::Interrupt(Interrupt::SupervisorExternal),
+            _ => {
+                panic!(
+                    "Cannot handle unknown trap: {:#x?}; trapframe: {:#x?}",
+                    scause.0, f
+                );
+            }
+        }
+    } else {
+        // This is an exception - create Trap::Exception variant
+        match super::regs::exception_from_code(cause_bits) {
+            Some(exception) => Trap::Exception(exception),
+            None => {
+                panic!(
+                    "Cannot handle unknown trap: {:#x?}; trapframe: {:#x?}",
+                    scause.0, f
+                );
+            }
+        }
     };
 
     let exception = match cause {
@@ -66,7 +88,7 @@ unsafe extern "C" fn trap_handler(f: &mut TrapFrame) {
             return;
         }
         Trap::Exception(raw_exception) => {
-            let stval = riscv::register::stval::read();
+            let stval = super::regs::read_stval();
             CpuException::new(raw_exception, stval)
         }
     };

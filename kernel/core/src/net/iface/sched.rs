@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use aster_bigtcp::iface::ScheduleNextPoll;
 use ostd::sync::WaitQueue;
@@ -8,7 +8,7 @@ use ostd::sync::WaitQueue;
 pub(in crate::net) struct PollScheduler {
     /// The time when we should do the next poll.
     /// We store the total number of milliseconds since the system booted.
-    next_poll_at_ms: AtomicU64,
+    next_poll_at_ms: AtomicUsize,
     /// The wait queue that the background polling thread will sleep on.
     polling_wait_queue: WaitQueue,
 }
@@ -16,13 +16,13 @@ pub(in crate::net) struct PollScheduler {
 impl PollScheduler {
     pub(super) fn new() -> Self {
         Self {
-            next_poll_at_ms: AtomicU64::new(0),
+            next_poll_at_ms: AtomicUsize::new(0),
             polling_wait_queue: WaitQueue::new(),
         }
     }
 
     pub(super) fn next_poll_at_ms(&self) -> Option<u64> {
-        let millis = self.next_poll_at_ms.load(Ordering::Relaxed);
+        let millis = self.next_poll_at_ms.load(Ordering::Relaxed) as u64;
         if millis == 0 { None } else { Some(millis) }
     }
 
@@ -38,8 +38,8 @@ impl ScheduleNextPoll for PollScheduler {
             return;
         };
 
-        let old_instant = self.next_poll_at_ms.load(Ordering::Relaxed);
-        self.next_poll_at_ms.store(new_instant, Ordering::Relaxed);
+        let old_instant = self.next_poll_at_ms.load(Ordering::Relaxed) as u64;
+        self.next_poll_at_ms.store(new_instant as usize, Ordering::Relaxed);
 
         if old_instant == 0 || new_instant < old_instant {
             self.polling_wait_queue.wake_all();

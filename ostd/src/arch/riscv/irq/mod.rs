@@ -60,7 +60,7 @@ impl HwIrqLine {
             InterruptSource::Software => {
                 // SAFETY: We have already handled the IPI. So clearing the
                 // software interrupt pending bit is safe.
-                unsafe { riscv::register::sip::clear_ssoft() };
+                unsafe { super::regs::clear_ssoft_interrupt_pending() };
             }
         }
     }

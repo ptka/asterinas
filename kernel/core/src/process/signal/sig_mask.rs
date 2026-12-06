@@ -9,10 +9,8 @@
 use core::{
     fmt::LowerHex,
     ops,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
-
-use atomic_integer_wrapper::define_atomic_version_of_integer_like_type;
 
 use super::{constants::MIN_STD_SIG_NUM, sig_num::SigNum};
 use crate::prelude::*;
@@ -176,22 +174,69 @@ impl SigSet {
 /// [`Relaxed`]: core::sync::atomic::Ordering::Relaxed
 pub(crate) type AtomicSigMask = AtomicSigSet;
 
-define_atomic_version_of_integer_like_type!(SigSet, {
-    pub(crate) struct AtomicSigSet(AtomicU64);
-});
-
-impl From<SigSet> for AtomicSigSet {
-    fn from(set: SigSet) -> Self {
-        Self::new(set)
-    }
+pub(crate) struct AtomicSigSet {
+    bits: AtomicUsize,
 }
 
 impl AtomicSigSet {
+    pub(crate) fn new(set: SigSet) -> Self {
+        Self {
+            bits: AtomicUsize::new(u64::from(set) as usize),
+        }
+    }
+
+    pub(crate) fn load(&self, order: Ordering) -> SigSet {
+        SigSet::from(self.bits.load(order) as u64)
+    }
+
+    pub(crate) fn store(&self, val: SigSet, order: Ordering) {
+        self.bits.store(u64::from(val) as usize, order);
+    }
+
+    #[expect(dead_code)]
+    pub(crate) fn swap(&self, val: SigSet, order: Ordering) -> SigSet {
+        SigSet::from(self.bits.swap(u64::from(val) as usize, order) as u64)
+    }
+
+    #[expect(dead_code)]
+    pub(crate) fn compare_exchange(
+        &self,
+        current: SigSet,
+        new: SigSet,
+        success: Ordering,
+        failure: Ordering,
+    ) -> Result<SigSet, SigSet> {
+        self.bits
+            .compare_exchange(u64::from(current) as usize, u64::from(new) as usize, success, failure)
+            .map(|v| SigSet::from(v as u64))
+            .map_err(|v| SigSet::from(v as u64))
+    }
+
+    #[expect(dead_code)]
+    pub(crate) fn compare_exchange_weak(
+        &self,
+        current: SigSet,
+        new: SigSet,
+        success: Ordering,
+        failure: Ordering,
+    ) -> Result<SigSet, SigSet> {
+        self.bits
+            .compare_exchange_weak(u64::from(current) as usize, u64::from(new) as usize, success, failure)
+            .map(|v| SigSet::from(v as u64))
+            .map_err(|v| SigSet::from(v as u64))
+    }
+
     pub(crate) fn new_empty() -> Self {
-        AtomicSigSet::new(0)
+        AtomicSigSet::new(SigSet::from(0u64))
     }
 
     pub(crate) fn contains(&self, signals: impl Into<SigSet>, ordering: Ordering) -> bool {
         self.load(ordering).contains(signals.into())
+    }
+}
+
+impl From<SigSet> for AtomicSigSet {
+    fn from(set: SigSet) -> Self {
+        Self::new(set)
     }
 }

@@ -13,7 +13,7 @@ mod virtio_ops;
 mod waiter;
 
 use alloc::{string::String, sync::Arc, vec::Vec};
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use aster_fuse::{
     FuseCompleteFn, FuseError, FuseNodeId, FuseOperation, FuseUnique, ReplyExpectation,
@@ -70,7 +70,7 @@ pub struct FileSystemDevice {
     request_queues: Vec<Arc<FsRequestQueue>>,
     to_device_pool: VirtiofsDmaPool<ToDevice>,
     from_device_pool: VirtiofsDmaPool<FromDevice>,
-    next_unique: AtomicU64,
+    next_unique: AtomicUsize,
     tag: String,
     notify_supported: bool,
 }
@@ -94,7 +94,7 @@ impl FileSystemDevice {
             // Start request IDs at 1 and keep 0 unused. In FUSE,
             // `unique == 0` is reserved for unsolicited notification messages
             // rather than ordinary request/reply matching.
-            next_unique: AtomicU64::new(1),
+            next_unique: AtomicUsize::new(1),
             tag,
             notify_supported,
         }
@@ -202,7 +202,7 @@ impl FileSystemDevice {
     }
 
     fn alloc_unique(&self) -> FuseUnique {
-        FuseUnique::new(self.next_unique.fetch_add(1, Ordering::Relaxed))
+        FuseUnique::new(self.next_unique.fetch_add(1, Ordering::Relaxed) as u64)
     }
 
     fn submit(

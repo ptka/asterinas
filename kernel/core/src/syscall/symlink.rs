@@ -46,6 +46,7 @@ pub(super) fn sys_symlinkat(
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_symlink(
     target_addr: Vaddr,
     linkpath_addr: Vaddr,

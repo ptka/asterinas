@@ -12,6 +12,7 @@ pub(crate) mod iommu;
 pub mod irq;
 pub(crate) mod mm;
 pub mod power;
+pub(crate) mod regs;
 pub(crate) mod serial;
 pub(crate) mod task;
 mod timer;
@@ -94,8 +95,9 @@ pub fn tsc_freq() -> u64 {
 }
 
 /// Reads the current value of the processor's time-stamp counter (TSC).
+#[inline(always)]
 pub fn read_tsc() -> u64 {
-    riscv::register::time::read64()
+    timer::read_time64()
 }
 
 /// Reads a hardware generated 64-bit random value.

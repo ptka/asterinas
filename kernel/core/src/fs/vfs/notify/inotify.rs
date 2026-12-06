@@ -2,7 +2,7 @@
 
 use core::{
     fmt::Display,
-    sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
 };
 
 use align_ext::AlignExt;
@@ -431,14 +431,14 @@ fn can_merge_events(existing: &InotifyEvent, new_event: &InotifyEvent) -> bool {
 /// In the inotify implementation, a watch is equivalent to a subscriber. The subscriber
 /// specifies which events it wants to monitor using `InotifyEvents`, and control options
 /// using `InotifyControls`. Both the event mask and control options are stored in a single
-/// `AtomicU64` for atomic updates: the high 32 bits store options, and the low 32 bits
+/// `AtomicUsize` for atomic updates: the high 32 bits store options, and the low 32 bits
 /// store the event mask.
 pub(crate) struct InotifySubscriber {
     // Interesting events and control options.
     //
     // This field is packed into a `u64`: the high 32 bits store options,
     // and the low 32 bits store interesting events.
-    interesting_and_controls: AtomicU64,
+    interesting_and_controls: AtomicUsize,
     // Whether the subscriber is one-shot and has been dead.
     is_dead: AtomicBool,
     // Watch descriptor.
@@ -456,7 +456,7 @@ impl InotifySubscriber {
     ) -> Result<Arc<Self>> {
         let wd = inotify_file.alloc_wd()?;
         let this = Arc::new(Self {
-            interesting_and_controls: AtomicU64::new(0),
+            interesting_and_controls: AtomicUsize::new(0),
             is_dead: AtomicBool::new(false),
             wd,
             inotify_file,
@@ -472,7 +472,7 @@ impl InotifySubscriber {
 
     /// Loads the interesting events and options atomically.
     fn interesting_and_controls(&self) -> (InotifyEvents, InotifyControls) {
-        let flags = self.interesting_and_controls.load(Ordering::Relaxed);
+        let flags = self.interesting_and_controls.load(Ordering::Relaxed) as u64;
         (
             InotifyEvents::from_bits_truncate((flags & 0xFFFFFFFF) as u32),
             InotifyControls::from_bits_truncate((flags >> 32) as u32),
@@ -509,7 +509,7 @@ impl InotifySubscriber {
     fn update_interesting_and_controls(&self, new_interesting: u32, new_options: u32) {
         let new_flags = ((new_options as u64) << 32) | (new_interesting as u64);
         self.interesting_and_controls
-            .store(new_flags, Ordering::Relaxed);
+            .store(new_flags as usize, Ordering::Relaxed);
     }
 }
 

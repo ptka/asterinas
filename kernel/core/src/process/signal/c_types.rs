@@ -223,6 +223,7 @@ pub(crate) struct ucontext_t {
 /// Reference: <https://elixir.bootlin.com/linux/v6.15.7/source/arch/loongarch/include/uapi/asm/ucontext.h>
 /// Reference: <https://elixir.bootlin.com/linux/v6.15.7/source/arch/arm64/include/uapi/asm/ucontext.h>
 #[cfg(any(
+    target_arch = "riscv32",
     target_arch = "riscv64",
     target_arch = "loongarch64",
     target_arch = "aarch64"
@@ -245,6 +246,7 @@ pub(crate) struct ucontext_t {
 //
 // See <https://github.com/rust-lang/rust/issues/61415>.
 #[cfg(any(
+    target_arch = "riscv32",
     target_arch = "riscv64",
     target_arch = "loongarch64",
     target_arch = "aarch64"

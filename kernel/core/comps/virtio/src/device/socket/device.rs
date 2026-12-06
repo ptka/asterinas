@@ -3,7 +3,7 @@
 //! The device object of virtio-vsock.
 
 use alloc::{boxed::Box, string::ToString, sync::Arc};
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use aster_softirq::BottomHalfDisabled;
 use ostd::{
@@ -30,7 +30,7 @@ use crate::{
 /// Ethernet or IP protocols.
 pub struct SocketDevice {
     config_manager: ConfigManager<VirtioVsockConfig>,
-    guest_cid: AtomicU64,
+    guest_cid: AtomicUsize,
     tx_queue: SpinLock<TxQueue, BottomHalfDisabled>,
     rx_queue: SpinLock<RxQueue, BottomHalfDisabled>,
     rx_callback: Once<fn()>,
@@ -56,7 +56,7 @@ impl SocketDevice {
 
         let device = Arc::new(Self {
             config_manager,
-            guest_cid: AtomicU64::new(guest_cid),
+            guest_cid: AtomicUsize::new(guest_cid as usize),
             tx_queue: SpinLock::new(tx_queue),
             rx_queue: SpinLock::new(rx_queue),
             rx_callback: Once::new(),
@@ -111,7 +111,7 @@ impl SocketDevice {
 
     /// Returns the current guest CID reported by the device configuration space.
     pub fn guest_cid(&self) -> u64 {
-        self.guest_cid.load(Ordering::Relaxed)
+        self.guest_cid.load(Ordering::Relaxed) as u64
     }
 
     /// Registers the callback invoked after a packet is received.
@@ -160,7 +160,7 @@ impl SocketDevice {
     /// This is used after transport reset events, which may change the local CID.
     pub fn reload_guest_id(&self) {
         let guest_cid = VirtioVsockConfig::read_guest_cid(&self.config_manager);
-        self.guest_cid.store(guest_cid, Ordering::Relaxed);
+        self.guest_cid.store(guest_cid as usize, Ordering::Relaxed);
     }
 }
 

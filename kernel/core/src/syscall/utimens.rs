@@ -54,6 +54,7 @@ pub(super) fn sys_utimensat(
 ///
 /// Unlike `sys_utimensat`, it receives time values in the form of `timeval` structures and it does
 /// not support the `flags` argument.
+#[expect(dead_code)]
 pub(super) fn sys_futimesat(
     dirfd: RawFileDesc,
     pathname_ptr: Vaddr,
@@ -71,6 +72,7 @@ pub(super) fn sys_futimesat(
 ///
 /// Unlike `sys_utimensat`, it receives time values in the form of `timeval` structures and it uses
 /// the current working directory as the base directory.
+#[expect(dead_code)]
 pub(super) fn sys_utimes(
     pathname_ptr: Vaddr,
     timeval_ptr: Vaddr,
@@ -118,6 +120,7 @@ fn read_time_from_user<T: Pod>(time_ptr: Vaddr, ctx: &Context) -> Result<(T, T)>
 ///
 /// The `sys_utime` system call is similar to the `sys_utimes` system call, but it uses the older
 /// `utimbuf` structure to specify times.
+#[expect(dead_code)]
 pub(super) fn sys_utime(
     pathname_ptr: Vaddr,
     utimbuf_ptr: Vaddr,

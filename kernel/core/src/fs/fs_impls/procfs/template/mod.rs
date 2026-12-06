@@ -78,6 +78,7 @@ impl Common {
         self.metadata.read().size
     }
 
+    #[expect(dead_code)]
     fn atime(&self) -> Duration {
         self.metadata.read().last_access_at
     }
@@ -86,6 +87,7 @@ impl Common {
         self.metadata.write().last_access_at = time;
     }
 
+    #[expect(dead_code)]
     fn mtime(&self) -> Duration {
         self.metadata.read().last_modify_at
     }
@@ -94,6 +96,7 @@ impl Common {
         self.metadata.write().last_modify_at = time;
     }
 
+    #[expect(dead_code)]
     fn ctime(&self) -> Duration {
         self.metadata.read().last_meta_change_at
     }

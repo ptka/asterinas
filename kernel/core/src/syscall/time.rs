@@ -6,6 +6,7 @@ use ostd::mm::VmIo;
 use super::SyscallReturn;
 use crate::prelude::*;
 
+#[expect(dead_code)]
 pub(super) fn sys_time(tloc: Vaddr, ctx: &Context) -> Result<SyscallReturn> {
     debug!("tloc = 0x{tloc:x}");
 

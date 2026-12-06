@@ -36,6 +36,7 @@ use crate::{
 };
 
 /// Creates a new signalfd or updates an existing one according to the given mask.
+#[expect(dead_code)]
 pub(super) fn sys_signalfd(
     fd: RawFileDesc,
     mask_ptr: Vaddr,

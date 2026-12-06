@@ -10,6 +10,7 @@ pub(crate) mod devpts;
 pub mod devtmpfs;
 pub(crate) mod exfat;
 pub(crate) mod ext2;
+#[cfg(not(target_arch = "riscv32"))]
 pub(crate) mod overlayfs;
 pub(crate) mod procfs;
 pub(crate) mod pseudofs;
@@ -31,6 +32,7 @@ pub(super) fn init() {
 
     ext2::init();
     exfat::init();
+    #[cfg(not(target_arch = "riscv32"))]
     overlayfs::init();
     virtiofs::init();
 }

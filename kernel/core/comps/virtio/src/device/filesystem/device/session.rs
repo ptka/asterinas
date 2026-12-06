@@ -6,7 +6,7 @@
 //! `FUSE_INIT` negotiation, and exposes typed request helpers.
 
 use alloc::{string::String, sync::Arc, vec::Vec};
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use aster_fuse::{
     FUSE_KERNEL_MINOR_VERSION, FUSE_KERNEL_VERSION, FUSE_ROOT_ID, FuseCompleteFn, FuseDirEntry,
@@ -39,7 +39,7 @@ pub struct FuseSession {
     /// The transport used to submit FUSE requests for this session.
     device: Arc<FileSystemDevice>,
     /// Attribute cache version shared by all inodes in this session.
-    attr_version: AtomicU64,
+    attr_version: AtomicUsize,
     /// The maximum write size accepted by the server.
     max_write: u32,
     /// The feature flags selected by `FUSE_INIT`.
@@ -67,7 +67,7 @@ impl FuseSession {
         let max_write = init_reply.max_write().max(MIN_MAX_WRITE);
         let session = Arc::new(Self {
             device,
-            attr_version: AtomicU64::new(1),
+            attr_version: AtomicUsize::new(1),
             max_write,
             negotiated_flags: init_reply.flags(),
             negotiated_flags2: init_reply.flags2(),
@@ -118,13 +118,13 @@ impl FuseSession {
         // The snapshot is only a comparable timestamp for stale-reply detection.
         // It does not publish or consume inode attributes, so no acquire/release
         // ordering is needed.
-        AttrVersion::new(self.attr_version.load(Ordering::Relaxed))
+        AttrVersion::new(self.attr_version.load(Ordering::Relaxed) as u64)
     }
 
     /// Commits a new attribute version and returns it.
     pub fn bump_attr_version(&self) -> AttrVersion {
         // FIXME: Handle potential overflow of the version counter, which may cause stale.
-        AttrVersion::new(self.attr_version.fetch_add(1, Ordering::Relaxed) + 1)
+        AttrVersion::new((self.attr_version.fetch_add(1, Ordering::Relaxed) as u64) + 1)
     }
 
     /// Allocates a buffer for `FUSE_READ` data.

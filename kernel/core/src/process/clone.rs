@@ -162,6 +162,7 @@ impl CloneArgs {
         })
     }
 
+    #[expect(dead_code)]
     pub(crate) fn for_fork() -> Self {
         Self {
             exit_signal: Some(SIGCHLD),
@@ -169,6 +170,7 @@ impl CloneArgs {
         }
     }
 
+    #[expect(dead_code)]
     pub(crate) fn for_vfork() -> Self {
         Self {
             flags: CloneFlags::CLONE_VFORK | CloneFlags::CLONE_VM,

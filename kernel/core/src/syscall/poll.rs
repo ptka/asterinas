@@ -15,6 +15,7 @@ use crate::{
     process::{ResourceType, signal::Poller},
 };
 
+#[expect(dead_code)]
 pub(super) fn sys_poll(
     fds: Vaddr,
     nfds: u32,

@@ -26,7 +26,17 @@ mod util;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PagingConsts {}
 
-#[cfg(not(feature = "riscv_sv39_mode"))]
+#[cfg(all(target_arch = "riscv32"))]
+impl PagingConstsTrait for PagingConsts {
+    const BASE_PAGE_SIZE: usize = 4096;
+    const NR_LEVELS: PagingLevel = 2;
+    const ADDRESS_WIDTH: usize = 32;
+    const VA_SIGN_EXT: bool = false;
+    const HIGHEST_TRANSLATION_LEVEL: PagingLevel = 1;
+    const PTE_SIZE: usize = size_of::<PageTableEntry>();
+}
+
+#[cfg(all(target_arch = "riscv64", not(feature = "riscv_sv39_mode")))]
 impl PagingConstsTrait for PagingConsts {
     const BASE_PAGE_SIZE: usize = 4096;
     const NR_LEVELS: PagingLevel = 4;
@@ -36,7 +46,7 @@ impl PagingConstsTrait for PagingConsts {
     const PTE_SIZE: usize = size_of::<PageTableEntry>();
 }
 
-#[cfg(feature = "riscv_sv39_mode")]
+#[cfg(all(target_arch = "riscv64", feature = "riscv_sv39_mode"))]
 impl PagingConstsTrait for PagingConsts {
     const BASE_PAGE_SIZE: usize = 4096;
     const NR_LEVELS: PagingLevel = 3;
@@ -74,11 +84,11 @@ bitflags::bitflags! {
         const RSV2       = 1 << 9;
 
         /// PBMT: Non-cacheable, idempotent, weakly-ordered (RVWMO), main memory.
-        const PBMT_NC    = 1 << 61;
+        const PBMT_NC    = (1u64 << 61) as usize;
         /// PBMT: Non-cacheable, non-idempotent, strongly-ordered (I/O ordering), I/O.
-        const PBMT_IO    = 1 << 62;
+        const PBMT_IO    = (1u64 << 62) as usize;
         /// Naturally aligned power-of-2.
-        const NAPOT      = 1 << 63;
+        const NAPOT      = (1u64 << 63) as usize;
     }
 }
 
@@ -88,6 +98,9 @@ pub(crate) fn tlb_flush_addr(vaddr: Vaddr) {
     // Don't specify an ASID here. `vaddr` may be associated with a global entry.
     //
     // SAFETY: This invalidates the TLB, which doesn't affect the memory safety.
+    #[cfg(target_arch = "riscv32")]
+    unsafe { core::arch::riscv32::sfence_vma_vaddr(vaddr) };
+    #[cfg(not(target_arch = "riscv32"))]
     unsafe { core::arch::riscv64::sfence_vma_vaddr(vaddr) };
 }
 
@@ -101,11 +114,17 @@ pub(crate) fn tlb_flush_all_excluding_global() {
     // We use `SHARED_ASID` all the time, so all non-global pages are associated with it.
     //
     // SAFETY: This invalidates the TLB, which doesn't affect the memory safety.
+    #[cfg(target_arch = "riscv32")]
+    unsafe { core::arch::riscv32::sfence_vma_asid(SHARED_ASID) };
+    #[cfg(not(target_arch = "riscv32"))]
     unsafe { core::arch::riscv64::sfence_vma_asid(SHARED_ASID) };
 }
 
 pub(crate) fn tlb_flush_all_including_global() {
     // SAFETY: This invalidates the TLB, which doesn't affect the memory safety.
+    #[cfg(target_arch = "riscv32")]
+    unsafe { core::arch::riscv32::sfence_vma_all() };
+    #[cfg(not(target_arch = "riscv32"))]
     unsafe { core::arch::riscv64::sfence_vma_all() };
 }
 
@@ -119,7 +138,8 @@ pub(crate) fn can_sync_dma() -> bool {
 ///  - the virtual address range and DMA direction correspond correctly to a
 ///    DMA region;
 ///  - `can_sync_dma()` is `true`.
-pub(crate) unsafe fn sync_dma_range(mut range: Range<Vaddr>, is_from_device: bool) {
+pub(crate) unsafe fn sync_dma_range(mut range: Range<Vaddr>, _is_from_device: bool) {
+    #[cfg(target_arch = "riscv64")]
     use core::arch::asm;
 
     debug_assert!(can_sync_dma());
@@ -150,13 +170,16 @@ pub(crate) unsafe fn sync_dma_range(mut range: Range<Vaddr>, is_from_device: boo
         // SAFETY: The caller ensures that the virtual address range corresponds
         // to a DMA region. So the underlying memory is untyped and the operations
         // are safe to perform.
+        #[cfg(target_arch = "riscv64")]
         unsafe {
-            if is_from_device {
+            if _is_from_device {
                 asm!("cbo.inval ({})", in(reg) addr, options(nostack, preserves_flags));
             } else {
                 asm!("cbo.clean ({})", in(reg) addr, options(nostack, preserves_flags));
             }
         }
+        #[cfg(target_arch = "riscv32")]
+        let _ = addr;
     }
 }
 
@@ -170,13 +193,22 @@ pub(crate) unsafe fn activate_page_table(root_paddr: Paddr) {
     assert!(root_paddr.is_multiple_of(PagingConsts::BASE_PAGE_SIZE));
     let ppn = root_paddr >> 12;
 
-    #[cfg(not(feature = "riscv_sv39_mode"))]
-    let mode = riscv::register::satp::Mode::Sv48;
-    #[cfg(feature = "riscv_sv39_mode")]
-    let mode = riscv::register::satp::Mode::Sv39;
+    // Mode encoding: 0=Bare, 1=Sv32, 8=Sv39, 9=Sv48
+    #[cfg(target_arch = "riscv32")]
+    let mode_bits = 1; // Sv32
+    #[cfg(all(not(target_arch = "riscv32"), feature = "riscv_sv39_mode"))]
+    let mode_bits = 8; // Sv39
+    #[cfg(all(not(target_arch = "riscv32"), not(feature = "riscv_sv39_mode")))]
+    let mode_bits = 9; // Sv48
+
+    // Construct satp value: (mode << 60) | ppn for riscv64, (mode << 31) | ppn for riscv32
+    #[cfg(target_arch = "riscv32")]
+    let satp_value = ((mode_bits as usize) << 31) | ppn;
+    #[cfg(target_arch = "riscv64")]
+    let satp_value = ((mode_bits as usize) << 60) | ppn;
 
     // SAFETY: The safety is upheld by the caller.
-    unsafe { riscv::register::satp::set(mode, SHARED_ASID, ppn) };
+    unsafe { super::regs::write_satp(satp_value) };
 
     // We reuse `SHARED_ASID`, so we need to flush the TLB entries.
     // "[..] if an ASID is reused, it may be necessary to execute an SFENCE.VMA instruction."
@@ -185,7 +217,15 @@ pub(crate) unsafe fn activate_page_table(root_paddr: Paddr) {
 }
 
 pub(crate) fn current_page_table_paddr() -> Paddr {
-    riscv::register::satp::read().ppn() << 12
+    let satp = super::regs::read_satp();
+    // Extract PPN (physical page number) from satp
+    // For both riscv32 and riscv64, the PPN is in the lower bits
+    #[cfg(target_arch = "riscv32")]
+    let ppn = satp & ((1usize << 22) - 1);  // 22 bits for Sv32
+    #[cfg(target_arch = "riscv64")]
+    let ppn = satp & ((1usize << 44) - 1);  // 44 bits for Sv48/Sv39
+    
+    ppn << 12
 }
 
 #[repr(C)]
@@ -200,7 +240,10 @@ macro_rules! parse_flags {
 }
 
 impl PageTableEntry {
+    #[cfg(target_arch = "riscv64")]
     const PHYS_ADDR_MASK: usize = 0x003f_ffff_ffff_fc00;
+    #[cfg(target_arch = "riscv32")]
+    const PHYS_ADDR_MASK: usize = 0x003f_fc00;
 
     fn new_without_flags(paddr: Paddr) -> Self {
         assert_eq!(paddr & !Self::PHYS_ADDR_MASK, 0);

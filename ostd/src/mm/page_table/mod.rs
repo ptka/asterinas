@@ -489,6 +489,7 @@ impl<C: PageTableConfig> PageTable<C> {
     ///
     /// The caller must ensure that the kernel page table is not copied.
     /// This is only useful for IOMMU page tables. Think twice before using it in other cases.
+    #[allow(dead_code)]
     pub(crate) unsafe fn shallow_copy(&self) -> Self {
         PageTable {
             root: self.root.clone(),

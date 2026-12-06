@@ -273,7 +273,10 @@ impl EarlyFrameAllocator {
             if region.typ() != MemoryRegionType::Usable {
                 continue;
             }
+            #[cfg(target_arch = "riscv64")]
             const PADDR4G: Paddr = 0x1_0000_0000;
+            #[cfg(target_arch = "riscv32")]
+            const PADDR4G: Paddr = 0x0;
             if region.base() < PADDR4G {
                 let range = region.base()..region.end().min(PADDR4G);
                 if range.len() > under_4g_range.len() {

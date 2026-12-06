@@ -3,7 +3,7 @@
 
 use core::{
     array,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use super::process_vm::INIT_STACK_SIZE;
@@ -109,8 +109,8 @@ pub(crate) struct RawRLimit64 {
 
 #[derive(Debug)]
 pub(crate) struct RLimit64 {
-    cur: AtomicU64,
-    max: AtomicU64,
+    cur: AtomicUsize,
+    max: AtomicUsize,
     lock: SpinLock<()>,
 }
 
@@ -119,20 +119,20 @@ impl RLimit64 {
     pub(self) const fn new(cur: u64, max: u64) -> Self {
         assert!(cur <= max, "the current rlimit exceeds the max rlimit");
         Self {
-            cur: AtomicU64::new(cur),
-            max: AtomicU64::new(max),
+            cur: AtomicUsize::new(cur as usize),
+            max: AtomicUsize::new(max as usize),
             lock: SpinLock::new(()),
         }
     }
 
     /// Returns the current rlimit without synchronization.
     pub(crate) fn get_cur(&self) -> u64 {
-        self.cur.load(Ordering::Relaxed)
+        self.cur.load(Ordering::Relaxed) as u64
     }
 
     /// Returns the max rlimit without synchronization.
     fn get_max(&self) -> u64 {
-        self.max.load(Ordering::Relaxed)
+        self.max.load(Ordering::Relaxed) as u64
     }
 
     /// Gets the rlimit with synchronization.
@@ -141,8 +141,8 @@ impl RLimit64 {
     pub(crate) fn get_raw_rlimit(&self) -> RawRLimit64 {
         let _guard = self.lock.lock();
         RawRLimit64 {
-            cur: self.cur.load(Ordering::Relaxed),
-            max: self.max.load(Ordering::Relaxed),
+            cur: self.cur.load(Ordering::Relaxed) as u64,
+            max: self.max.load(Ordering::Relaxed) as u64,
         }
     }
 
@@ -163,8 +163,8 @@ impl RLimit64 {
             ))?;
         }
         let old = RawRLimit64 {
-            cur: self.cur.load(Ordering::Relaxed),
-            max: self.max.load(Ordering::Relaxed),
+            cur: self.cur.load(Ordering::Relaxed) as u64,
+            max: self.max.load(Ordering::Relaxed) as u64,
         };
         self.set_raw_rlimit_unchecked(new);
         Ok(old)
@@ -179,16 +179,16 @@ impl RLimit64 {
             new.cur <= new.max,
             "the current rlimit exceeds the max rlimit"
         );
-        self.cur.store(new.cur, Ordering::Relaxed);
-        self.max.store(new.max, Ordering::Relaxed);
+        self.cur.store(new.cur as usize, Ordering::Relaxed);
+        self.max.store(new.max as usize, Ordering::Relaxed);
     }
 }
 
 impl Default for RLimit64 {
     fn default() -> Self {
         Self {
-            cur: AtomicU64::new(RLIM_INFINITY),
-            max: AtomicU64::new(RLIM_INFINITY),
+            cur: AtomicUsize::new(RLIM_INFINITY as usize),
+            max: AtomicUsize::new(RLIM_INFINITY as usize),
             lock: SpinLock::new(()),
         }
     }
@@ -198,8 +198,8 @@ impl Clone for RLimit64 {
     fn clone(&self) -> Self {
         let raw_limit = self.get_raw_rlimit();
         Self {
-            cur: AtomicU64::new(raw_limit.cur),
-            max: AtomicU64::new(raw_limit.max),
+            cur: AtomicUsize::new(raw_limit.cur as usize),
+            max: AtomicUsize::new(raw_limit.max as usize),
             lock: SpinLock::new(()),
         }
     }

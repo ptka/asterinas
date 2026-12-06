@@ -46,7 +46,13 @@ grub.boot_protocol = "linux"
 qemu.args = "$(./tools/qemu_args.sh tdx)"
 
 [scheme."riscv"]
-supported_archs = ["riscv64"]
+supported_archs = ["riscv32"]
+boot.method = "vmm-direct"
+build.strip_elf = false
+qemu.args = "$(./tools/qemu_args.sh riscv)"
+
+[scheme."riscv32"]
+supported_archs = ["riscv32"]
 boot.method = "vmm-direct"
 build.strip_elf = false
 qemu.args = "$(./tools/qemu_args.sh riscv)"

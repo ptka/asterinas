@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use core::{
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
 
@@ -14,7 +14,7 @@ use super::TIMER_FREQ;
 #[derive(Clone, Copy, Debug)]
 pub struct Jiffies(u64);
 
-pub(crate) static ELAPSED: AtomicU64 = AtomicU64::new(0);
+pub(crate) static ELAPSED: AtomicUsize = AtomicUsize::new(0);
 
 impl Jiffies {
     /// The maximum value of [`Jiffies`].
@@ -27,7 +27,7 @@ impl Jiffies {
 
     /// Returns the elapsed time since the system boots up.
     pub fn elapsed() -> Self {
-        Self::new(ELAPSED.load(Ordering::Relaxed))
+        Self::new(ELAPSED.load(Ordering::Relaxed) as u64)
     }
 
     /// Gets the number of jiffies.

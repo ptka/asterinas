@@ -10,7 +10,7 @@ use alloc::{
 use core::{
     any::Any,
     fmt::Debug,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use bitflags::bitflags;
@@ -290,13 +290,13 @@ pub struct SysNodeId(u64);
 impl SysNodeId {
     /// Creates a new ID.
     pub fn new() -> Self {
-        static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+        static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
         let next_id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         // Guard against integer overflow
-        assert!(next_id <= u64::MAX / 2);
+        assert!((next_id as u64) <= u64::MAX / 2);
 
-        Self(next_id)
+        Self(next_id as u64)
     }
 
     /// Gets the value of the ID.

@@ -4,7 +4,7 @@ use alloc::{collections::VecDeque, sync::Arc};
 use core::{
     array,
     num::NonZero,
-    sync::atomic::{AtomicU8, AtomicU64, Ordering::Relaxed},
+    sync::atomic::{AtomicU8, AtomicUsize, Ordering::Relaxed},
 };
 
 use aster_util::ranged_integer::RangedU8;
@@ -67,7 +67,7 @@ impl RealTimePolicy {
 #[derive(Debug)]
 pub(crate) struct RealTimeAttr {
     prio: AtomicU8,
-    time_slice: AtomicU64, // 0 for SCHED_FIFO; other for SCHED_RR
+    time_slice: AtomicUsize, // 0 for SCHED_FIFO; other for SCHED_RR
 }
 
 const DEFAULT_BASE_SLICE_FACTOR: u64 = 20;
@@ -76,13 +76,13 @@ impl RealTimeAttr {
     pub(crate) fn new(prio: u8, policy: RealTimePolicy) -> Self {
         RealTimeAttr {
             prio: prio.into(),
-            time_slice: AtomicU64::new(policy.to_time_slice()),
+            time_slice: AtomicUsize::new(policy.to_time_slice() as usize),
         }
     }
 
     pub(crate) fn update(&self, prio: u8, policy: RealTimePolicy) {
         self.prio.store(prio, Relaxed);
-        self.time_slice.store(policy.to_time_slice(), Relaxed);
+        self.time_slice.store(policy.to_time_slice() as usize, Relaxed);
     }
 }
 
@@ -230,7 +230,7 @@ impl SchedClassRq for RealTimeClassRq {
                             .peek_prio()
                             .is_some_and(|prio| prio < attr.prio.load(Relaxed))
                 }
-                ts => ts <= rt.period_delta && !self.is_empty(),
+                ts => ts as u64 <= rt.period_delta && !self.is_empty(),
             },
             UpdateFlags::Wait | UpdateFlags::Exit => !self.is_empty(),
         }

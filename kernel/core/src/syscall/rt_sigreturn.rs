@@ -36,6 +36,7 @@ pub(super) fn sys_rt_sigreturn(ctx: &Context, user_ctx: &mut UserContext) -> Res
     let fpu_context_addr = cfg_select! {
         target_arch = "x86_64" => ucontext.uc_mcontext.fpu_context_addr(),
         any(
+            target_arch = "riscv32",
             target_arch = "riscv64",
             target_arch = "loongarch64",
             target_arch = "aarch64"

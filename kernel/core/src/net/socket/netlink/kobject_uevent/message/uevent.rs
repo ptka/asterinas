@@ -3,7 +3,7 @@
 use core::{
     fmt::Display,
     str::FromStr,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use super::syn_uevent::{SyntheticUevent, Uuid};
@@ -105,7 +105,7 @@ impl Uevent {
     ) -> Self {
         debug_assert!(devpath.starts_with('/'));
 
-        let seq_num = SEQ_NUM_ALLOCATOR.fetch_add(1, Ordering::Relaxed);
+        let seq_num = SEQ_NUM_ALLOCATOR.fetch_add(1, Ordering::Relaxed) as u64;
 
         Self {
             action,
@@ -174,4 +174,4 @@ impl Display for Uevent {
     }
 }
 
-static SEQ_NUM_ALLOCATOR: AtomicU64 = AtomicU64::new(1);
+static SEQ_NUM_ALLOCATOR: AtomicUsize = AtomicUsize::new(1);

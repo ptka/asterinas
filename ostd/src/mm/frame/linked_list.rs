@@ -8,7 +8,7 @@
 use core::{
     ops::{Deref, DerefMut},
     ptr::NonNull,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use super::{
@@ -147,7 +147,7 @@ where
         let Ok(slot) = get_slot(frame) else {
             return false;
         };
-        slot.in_list.load(Ordering::Relaxed) == self.lazy_get_id()
+        slot.in_list.load(Ordering::Relaxed) == self.lazy_get_id() as usize
     }
 
     /// Gets a cursor at the specified frame if the frame is in the list.
@@ -157,7 +157,7 @@ where
         let Ok(slot) = get_slot(frame) else {
             return None;
         };
-        let contains = slot.in_list.load(Ordering::Relaxed) == self.lazy_get_id();
+        let contains = slot.in_list.load(Ordering::Relaxed) == self.lazy_get_id() as usize;
         if contains {
             Some(CursorMut {
                 list: self,
@@ -201,17 +201,17 @@ where
     fn lazy_get_id(&mut self) -> u64 {
         // FIXME: Self-incrementing IDs may overflow, while `core::pin::Pin`
         // is not compatible with locks. Think about a better solution.
-        static LIST_ID_ALLOCATOR: AtomicU64 = AtomicU64::new(1);
+        static LIST_ID_ALLOCATOR: AtomicUsize = AtomicUsize::new(1);
         const MAX_LIST_ID: u64 = i64::MAX as u64;
 
         if self.list_id == 0 {
             let id = LIST_ID_ALLOCATOR.fetch_add(1, Ordering::Relaxed);
-            if id >= MAX_LIST_ID {
+            if (id as u64) >= MAX_LIST_ID {
                 crate::error!("The frame list ID allocator has exhausted.");
                 abort();
             }
-            self.list_id = id;
-            id
+            self.list_id = id as u64;
+            id as u64
         } else {
             self.list_id
         }
@@ -380,7 +380,7 @@ where
         frame
             .slot()
             .in_list
-            .store(self.list.lazy_get_id(), Ordering::Relaxed);
+            .store(self.list.lazy_get_id() as usize, Ordering::Relaxed);
 
         // Forget the frame to transfer the ownership to the list.
         let _ = frame.into_raw();

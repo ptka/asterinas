@@ -179,8 +179,8 @@ impl<M: AnyFrameMeta + ?Sized> Frame<M> {
     /// potentially between calling this method and acting on the result.
     pub fn reference_count(&self) -> u64 {
         let refcnt = self.slot().ref_count.load(Ordering::Relaxed);
-        debug_assert!(refcnt < meta::REF_COUNT_MAX);
-        refcnt
+        debug_assert!((refcnt as u64) < meta::REF_COUNT_MAX);
+        refcnt as u64
     }
 
     /// Borrows a reference from the given frame.
@@ -259,7 +259,7 @@ impl<M: AnyFrameMeta + ?Sized> Clone for Frame<M> {
 impl<M: AnyFrameMeta + ?Sized> Drop for Frame<M> {
     fn drop(&mut self) {
         let last_ref_cnt = self.slot().ref_count.fetch_sub(1, Ordering::Release);
-        debug_assert!(last_ref_cnt != 0 && last_ref_cnt != REF_COUNT_UNUSED);
+        debug_assert!((last_ref_cnt as u64) != 0 && (last_ref_cnt as u64) != REF_COUNT_UNUSED);
 
         if last_ref_cnt == 1 {
             // A fence is needed here with the same reasons stated in the implementation of

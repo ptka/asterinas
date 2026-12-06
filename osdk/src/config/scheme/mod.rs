@@ -88,10 +88,14 @@ impl Scheme {
         // here is a special treatment.
         if let Some(qemu) = &mut self.qemu {
             if let Some(from_qemu) = &from.qemu {
+                println!("1:{:?}", qemu.args);
                 if qemu.args.is_none() {
+                    println!("11:{:?}", qemu.args);
                     qemu.args.clone_from(&from_qemu.args);
+                    println!("12:{:?}", qemu.args);
                     self.work_dir.clone_from(&from.work_dir);
                 }
+                println!("2:{:?}", qemu.args);
                 if qemu.path.is_none() {
                     qemu.path.clone_from(&from_qemu.path);
                     self.work_dir.clone_from(&from.work_dir);

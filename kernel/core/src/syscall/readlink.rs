@@ -53,6 +53,7 @@ pub(super) fn sys_readlinkat(
     Ok(SyscallReturn::Return(write_len as _))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_readlink(
     path_addr: Vaddr,
     usr_buf_addr: Vaddr,

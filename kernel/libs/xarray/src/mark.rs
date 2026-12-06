@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::XLockGuard;
 
@@ -8,17 +8,17 @@ use crate::XLockGuard;
 ///
 /// [`Xnode`]: super::node::XNode
 ///
-/// It internally stores an `AtomicU64`, functioning as a bitmap, where each bit that is set to 1
+/// It internally stores an `AtomicUsize`, functioning as a bitmap, where each bit that is set to 1
 /// represents a slot at the corresponding offset that has been marked.
 #[derive(Debug)]
 pub(super) struct Mark {
-    inner: AtomicU64,
+    inner: AtomicUsize,
 }
 
 impl Mark {
     pub(super) const fn new(inner: u64) -> Self {
         Self {
-            inner: AtomicU64::new(inner),
+            inner: AtomicUsize::new(inner as usize),
         }
     }
 

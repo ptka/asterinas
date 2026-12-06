@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use aster_util::printer::VmPrinter;
 
@@ -19,7 +19,7 @@ use crate::{
 const TAINT_FLAGS_COUNT: u64 = 20;
 const TAINT_FLAGS_MASK: u64 = (1 << TAINT_FLAGS_COUNT) - 1;
 
-static TAINTED_MASK: AtomicU64 = AtomicU64::new(0);
+static TAINTED_MASK: AtomicUsize = AtomicUsize::new(0);
 
 /// Represents the inode at `/proc/sys/kernel/tainted`.
 pub(super) struct TaintedFileOps;
@@ -49,7 +49,7 @@ impl ProcFileOps for TaintedFileOps {
 
         let (mask, read_bytes) = read_u64_from(reader)?;
 
-        TAINTED_MASK.fetch_or(mask & TAINT_FLAGS_MASK, Ordering::Relaxed);
+        TAINTED_MASK.fetch_or((mask & TAINT_FLAGS_MASK) as usize, Ordering::Relaxed);
 
         Ok(read_bytes)
     }

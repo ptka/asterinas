@@ -15,6 +15,7 @@ use crate::{
     time::timeval_t,
 };
 
+#[expect(dead_code)]
 pub(super) fn sys_select(
     nfds: RawFileDesc,
     readfds_addr: Vaddr,

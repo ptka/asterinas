@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use template::{
     ListedEntry, ProcDir, ProcDirOps, ReaddirEntry, StaticDirEntry, keyed_readdir_entries,
@@ -74,7 +74,7 @@ struct ProcFs {
     _anon_device_id: AnonDeviceId,
     sb: SuperBlock,
     root: Arc<dyn Inode>,
-    inode_allocator: AtomicU64,
+    inode_allocator: AtomicUsize,
     fs_event_subscriber_stats: FsEventSubscriberStats,
 }
 
@@ -86,13 +86,13 @@ impl ProcFs {
             _anon_device_id: anon_device_id,
             sb: sb.clone(),
             root: RootDirOps::new_inode(weak_fs.clone(), &sb),
-            inode_allocator: AtomicU64::new(PROC_ROOT_INO + 1),
+            inode_allocator: AtomicUsize::new((PROC_ROOT_INO + 1) as usize),
             fs_event_subscriber_stats: FsEventSubscriberStats::new(),
         })
     }
 
     pub(self) fn alloc_id(&self) -> u64 {
-        self.inode_allocator.fetch_add(1, Ordering::Relaxed)
+        self.inode_allocator.fetch_add(1, Ordering::Relaxed) as u64
     }
 }
 

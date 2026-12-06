@@ -16,6 +16,7 @@ use crate::{
     syscall::constants::MAX_FILENAME_LEN,
 };
 
+#[expect(dead_code)]
 pub(super) fn sys_inotify_init(ctx: &Context) -> Result<SyscallReturn> {
     do_inotify_init(0, ctx)
 }

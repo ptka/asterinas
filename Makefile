@@ -211,7 +211,9 @@ BOOT_METHOD = vmm-direct
 endif
 
 ifeq ($(SCHEME), "")
-	ifeq ($(TARGET_ARCH), riscv64)
+	ifeq ($(TARGET_ARCH), riscv32)
+	SCHEME = riscv
+	else ifeq ($(TARGET_ARCH), riscv64)
 	SCHEME = riscv
 	else ifeq ($(TARGET_ARCH), loongarch64)
 	SCHEME = loongarch

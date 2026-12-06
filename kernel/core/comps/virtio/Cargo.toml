@@ -36,6 +36,9 @@ zerocopy.workspace = true
 aster-cmdline.workspace = true
 tdx-guest = { workspace = true, optional = true }
 
+[target.riscv32imac-unknown-none-elf.dependencies]
+fdt-util.workspace = true
+
 [target.riscv64imac-unknown-none-elf.dependencies]
 fdt-util.workspace = true
 

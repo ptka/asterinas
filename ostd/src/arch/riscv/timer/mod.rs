@@ -4,7 +4,7 @@
 
 use core::{
     arch::asm,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use spin::Once;
@@ -17,8 +17,8 @@ use crate::{
 
 pub(super) static TIMER_IRQ: Once<IrqLine> = Once::new();
 
-static TIMEBASE_FREQ: AtomicU64 = AtomicU64::new(0);
-static TIMER_INTERVAL: AtomicU64 = AtomicU64::new(0);
+static TIMEBASE_FREQ: AtomicUsize = AtomicUsize::new(0);
+static TIMER_INTERVAL: AtomicUsize = AtomicUsize::new(0);
 
 /// Initializes the timer module on the BSP.
 ///
@@ -36,11 +36,11 @@ pub(super) unsafe fn init_on_bsp() {
             .cpus()
             .next()
             .unwrap()
-            .timebase_frequency() as u64,
+            .timebase_frequency() as usize,
         Ordering::Relaxed,
     );
     TIMER_INTERVAL.store(
-        TIMEBASE_FREQ.load(Ordering::Relaxed) / TIMER_FREQ,
+        (TIMEBASE_FREQ.load(Ordering::Relaxed) as u64 / TIMER_FREQ) as usize,
         Ordering::Relaxed,
     );
     if is_sstc_enabled() {
@@ -87,7 +87,7 @@ unsafe fn init_current_hart() {
     // and we ensure that only the timer interrupt bit is set without affecting
     // other interrupt sources.
     unsafe {
-        riscv::register::sie::set_stimer();
+        super::regs::set_stimer_interrupt_enable();
     }
 }
 
@@ -106,10 +106,61 @@ fn set_next_timer() {
     }
 }
 
+#[cfg(all(target_arch = "riscv32"))]
+#[inline(always)]
+pub(super) fn read_time64() -> u64 {
+    // On RV32I, the time register is split into time (low) and timeh (high)
+    // We need to read them carefully to handle overflow
+    let hi_first: u32;
+    let lo: u32;
+    let hi_second: u32;
+    
+    unsafe {
+        asm!(
+            "rdtime {lo}",
+            "rdtimeh {hi1}",
+            "rdtime {hi2}",
+            lo = out(reg) lo,
+            hi1 = out(reg) hi_first,
+            hi2 = out(reg) hi_second,
+            options(nostack, preserves_flags),
+        );
+    }
+    
+    // If high word changed during low word read, re-read to get consistent pair
+    let hi = if hi_second != hi_first {
+        let lo_retry: u32;
+        unsafe {
+            asm!(
+                "rdtime {lo}",
+                lo = out(reg) lo_retry,
+                options(nostack, preserves_flags),
+            );
+        }
+        ((hi_second as u64) << 32) | (lo_retry as u64)
+    } else {
+        ((hi_first as u64) << 32) | (lo as u64)
+    };
+    
+    hi
+}
+
+#[cfg(all(target_arch = "riscv64"))]
+#[inline(always)]
+pub(super) fn read_time64() -> u64 {
+    // For RV64I, use inline assembly to read the time CSR directly
+    // This avoids the dependency on the riscv crate's implementation
+    let result: u64;
+    unsafe {
+        asm!("csrr {}, time", out(reg) result, options(nostack, preserves_flags));
+    }
+    result
+}
+
 static mut SET_NEXT_TIMER_FN: fn() = set_next_timer_sbi;
 
 fn set_next_timer_sbi() {
-    sbi_rt::set_timer(get_next_when());
+    sbi_rt::set_timer(get_next_when() as u64);
 }
 
 fn set_next_timer_sstc() {
@@ -117,6 +168,11 @@ fn set_next_timer_sstc() {
     // because we are using the `stimecmp` CSR to set the next timer interrupt
     // only when we're handling a timer interrupt, which is a standard operation
     // specified by RISC-V SSTC extension.
+    #[cfg(target_arch = "riscv32")]
+    unsafe {
+        asm!("csrrw {}, stimecmp, {}", out(reg) _, in(reg) get_next_when() as u32);
+    }
+    #[cfg(not(target_arch = "riscv32"))]
     unsafe {
         asm!("csrrw {}, stimecmp, {}", out(reg) _, in(reg) get_next_when());
     }
@@ -126,12 +182,20 @@ fn is_sstc_enabled() -> bool {
     arch::cpu::extension::has_extensions(IsaExtensions::SSTC)
 }
 
-fn get_next_when() -> u64 {
-    let current = riscv::register::time::read64();
-    let interval = TIMER_INTERVAL.load(Ordering::Relaxed);
+#[cfg(target_arch = "riscv32")]
+fn get_next_when() -> u32 {
+    let current = read_time64() as u32;
+    let interval = TIMER_INTERVAL.load(Ordering::Relaxed) as u32;
     current + interval
 }
 
+#[cfg(not(target_arch = "riscv32"))]
+fn get_next_when() -> u64 {
+    let current = read_time64();
+    let interval = TIMER_INTERVAL.load(Ordering::Relaxed);
+    current + interval as u64
+}
+
 pub(crate) fn get_timebase_freq() -> u64 {
-    TIMEBASE_FREQ.load(Ordering::Relaxed)
+    TIMEBASE_FREQ.load(Ordering::Relaxed) as u64
 }

@@ -8,6 +8,7 @@
 
 #![cfg_attr(
     any(
+        target_arch = "riscv32",
         target_arch = "riscv64",
         target_arch = "loongarch64",
         target_arch = "aarch64"
@@ -93,6 +94,7 @@ pub struct BootloaderFramebufferArg {
 ///
 /// All the references in this structure should be valid in the boot context.
 /// After the kernel is booted, users should use [`BootInfo`] instead.
+#[allow(dead_code)]
 pub(crate) struct EarlyBootInfo {
     pub(crate) bootloader_name: &'static str,
     pub(crate) kernel_cmdline: &'static str,

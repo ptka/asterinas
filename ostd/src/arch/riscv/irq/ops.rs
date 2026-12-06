@@ -5,8 +5,7 @@
 // FIXME: Mark this as unsafe. See
 // <https://github.com/asterinas/asterinas/issues/1120#issuecomment-2748696592>.
 pub(crate) fn enable_local() {
-    // SAFETY: The safety is upheld by the caller.
-    unsafe { riscv::interrupt::enable() }
+    super::super::regs::enable_interrupts()
 }
 
 /// Enables local IRQs and halts the CPU to wait for interrupts.
@@ -24,23 +23,22 @@ pub(crate) fn enable_local_and_halt() {
     //
     // So we can use `wfi` even if IRQs are disabled. Pending IRQs can still wake up the CPU, but
     // they will only occur later when we enable local IRQs.
-    riscv::asm::wfi();
-    // SAFETY: The safety is upheld by the caller.
-    unsafe { riscv::interrupt::enable() }
+    super::super::regs::wait_for_interrupt();
+    super::super::regs::enable_interrupts()
 }
 
 pub(crate) fn disable_local() {
-    riscv::interrupt::disable();
+    super::super::regs::disable_interrupts()
 }
 
 /// Disables local IRQs and halts the CPU forever.
 pub(crate) fn disable_local_and_halt() -> ! {
-    riscv::interrupt::disable();
+    super::super::regs::disable_interrupts();
     loop {
-        riscv::asm::wfi();
+        super::super::regs::wait_for_interrupt();
     }
 }
 
 pub(crate) fn is_local_enabled() -> bool {
-    riscv::register::sstatus::read().sie()
+    super::super::regs::sstatus_sie_enabled()
 }

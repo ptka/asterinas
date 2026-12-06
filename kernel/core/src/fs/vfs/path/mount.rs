@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use atomic_integer_wrapper::define_atomic_version_of_integer_like_type;
 use hashbrown::{HashMap, HashSet};
@@ -930,7 +930,7 @@ static MOUNT_ID_ALLOCATOR: SpinLock<SparseIdAlloc> =
 pub(crate) const MNT_UNIQUE_ID_MIN: u64 = (1 << 31) + 1;
 
 /// Monotonically increasing 64-bit unique mount IDs.
-static NEXT_FREE_UNIQUE_ID: AtomicU64 = AtomicU64::new(MNT_UNIQUE_ID_MIN);
+static NEXT_FREE_UNIQUE_ID: AtomicUsize = AtomicUsize::new(MNT_UNIQUE_ID_MIN as usize);
 
 pub(super) fn init() {}
 
@@ -950,7 +950,7 @@ impl MountId {
     /// Returns `None` if the recyclable ID range is exhausted.
     pub(super) fn alloc() -> Option<Self> {
         let recyclable_id = MOUNT_ID_ALLOCATOR.lock().alloc()?;
-        let unique_id = NEXT_FREE_UNIQUE_ID.fetch_add(1, Ordering::Relaxed);
+        let unique_id = NEXT_FREE_UNIQUE_ID.fetch_add(1, Ordering::Relaxed) as u64;
         Some(Self {
             recyclable_id,
             unique_id,

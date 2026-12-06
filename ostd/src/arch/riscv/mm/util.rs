@@ -5,7 +5,14 @@ use crate::arch::trap::SSTATUS_SUM;
 core::arch::global_asm!(include_str!("memcpy_fallible.S"), SSTATUS_SUM = const SSTATUS_SUM);
 core::arch::global_asm!(include_str!("memset_fallible.S"), SSTATUS_SUM = const SSTATUS_SUM);
 
+#[cfg(target_arch = "riscv32")]
+core::arch::global_asm!(include_str!("atomic_load_fallible_riscv32.S"), SSTATUS_SUM = const SSTATUS_SUM);
+#[cfg(target_arch = "riscv64")]
 core::arch::global_asm!(include_str!("atomic_load_fallible.S"), SSTATUS_SUM = const SSTATUS_SUM);
+
+#[cfg(target_arch = "riscv32")]
+core::arch::global_asm!(include_str!("atomic_cmpxchg_fallible_riscv32.S"), SSTATUS_SUM = const SSTATUS_SUM);
+#[cfg(target_arch = "riscv64")]
 core::arch::global_asm!(include_str!("atomic_cmpxchg_fallible.S"), SSTATUS_SUM = const SSTATUS_SUM);
 
 unsafe extern "C" {

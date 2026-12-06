@@ -61,6 +61,7 @@ pub(super) fn sys_pipe2(fds: Vaddr, flags: u32, ctx: &Context) -> Result<Syscall
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_pipe(fds: Vaddr, ctx: &Context) -> Result<SyscallReturn> {
     sys_pipe2(fds, 0, ctx)
 }

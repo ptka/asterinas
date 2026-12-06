@@ -23,6 +23,7 @@ pub(super) fn sys_fchmod(raw_fd: RawFileDesc, mode: u16, ctx: &Context) -> Resul
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_chmod(path_ptr: Vaddr, mode: u16, ctx: &Context) -> Result<SyscallReturn> {
     do_fchmodat(AT_FDCWD, path_ptr, mode, ChmodFlags::empty(), ctx)
 }

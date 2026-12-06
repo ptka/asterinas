@@ -5,7 +5,7 @@ use alloc::{
     sync::{Arc, Weak},
     vec::Vec,
 };
-use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use aster_core::{
     current,
@@ -38,7 +38,7 @@ use crate::{
     minor::{DrmMinor, DrmMinorType},
 };
 
-static NEXT_CLIENT_ID: AtomicU64 = AtomicU64::new(1);
+static NEXT_CLIENT_ID: AtomicUsize = AtomicUsize::new(1);
 
 /// Represents one open DRM file description.
 ///
@@ -72,8 +72,8 @@ impl DrmFile {
 
     pub(super) fn new(minor: Arc<DrmMinor>) -> Self {
         let client_id = NEXT_CLIENT_ID.fetch_add(1, Ordering::Relaxed);
-        let auth = minor.open_client(client_id).map(|master| {
-            let is_master = master.owner_client_id() == client_id;
+        let auth = minor.open_client(client_id as u64).map(|master| {
+            let is_master = master.owner_client_id() == client_id as u64;
 
             DrmPrimaryAuth {
                 state: Mutex::new(DrmPrimaryAuthState {
@@ -87,7 +87,7 @@ impl DrmFile {
         });
 
         Self {
-            client_id,
+            client_id: client_id as u64,
             client_caps: AtomicDrmClientCaps::default(),
             auth,
             minor,

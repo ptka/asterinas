@@ -40,6 +40,7 @@ pub(super) fn sys_mkdirat(
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_mkdir(path_addr: Vaddr, mode: u16, ctx: &Context) -> Result<SyscallReturn> {
     sys_mkdirat(AT_FDCWD, path_addr, mode, ctx)
 }

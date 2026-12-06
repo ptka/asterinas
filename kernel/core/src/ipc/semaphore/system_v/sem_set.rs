@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use aster_rights::ReadOp;
 
@@ -40,9 +40,9 @@ pub(crate) struct SemaphoreSet {
     /// Semaphore permission
     permission: IpcPermission,
     /// Creation time or last modification via `semctl`
-    sem_ctime: AtomicU64,
+    sem_ctime: AtomicUsize,
     /// Last `semop` time
-    sem_otime: AtomicU64,
+    sem_otime: AtomicUsize,
 }
 
 // Reference: <https://elixir.bootlin.com/linux/v6.18/source/include/uapi/asm-generic/ipcbuf.h#L22>.
@@ -214,14 +214,14 @@ impl SemaphoreSet {
 
     fn update_ctime(&self) {
         self.sem_ctime.store(
-            RealTimeCoarseClock::get().read_time().as_secs(),
+            RealTimeCoarseClock::get().read_time().as_secs() as usize,
             Ordering::Relaxed,
         );
     }
 
     pub(super) fn update_otime(&self) {
         self.sem_otime.store(
-            RealTimeCoarseClock::get().read_time().as_secs(),
+            RealTimeCoarseClock::get().read_time().as_secs() as usize,
             Ordering::Relaxed,
         );
     }
@@ -259,8 +259,8 @@ impl SemaphoreSet {
                 pending_const: LinkedList::new(),
             }),
             permission,
-            sem_ctime: AtomicU64::new(RealTimeCoarseClock::get().read_time().as_secs()),
-            sem_otime: AtomicU64::new(0),
+            sem_ctime: AtomicUsize::new(RealTimeCoarseClock::get().read_time().as_secs() as usize),
+            sem_otime: AtomicUsize::new(0),
         })
     }
 
@@ -277,8 +277,8 @@ impl SemaphoreSet {
 
         SemidDs {
             sem_perm: ipc_perm,
-            sem_otime: self.sem_otime.load(Ordering::Relaxed),
-            sem_ctime: self.sem_ctime.load(Ordering::Relaxed),
+            sem_otime: self.sem_otime.load(Ordering::Relaxed) as u64,
+            sem_ctime: self.sem_ctime.load(Ordering::Relaxed) as u64,
             sem_nsems: self.num_sems as u64,
             ..SemidDs::default()
         }

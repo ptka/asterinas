@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use core::{
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
 
@@ -50,7 +50,7 @@ pub(crate) struct RamFs {
     /// Root inode
     root: Arc<RamInode>,
     /// An inode allocator
-    inode_allocator: AtomicU64,
+    inode_allocator: AtomicUsize,
     /// FS event subscriber stats for this file system
     fs_event_subscriber_stats: FsEventSubscriberStats,
 }
@@ -94,7 +94,7 @@ impl RamFs {
                 to_be_revalidated: false,
                 xattr: RamXattr::new(),
             }),
-            inode_allocator: AtomicU64::new(ROOT_INO + 1),
+            inode_allocator: AtomicUsize::new((ROOT_INO + 1) as usize),
             fs_event_subscriber_stats: FsEventSubscriberStats::new(),
         })
     }
@@ -106,7 +106,7 @@ impl RamFs {
     }
 
     fn alloc_id(&self) -> u64 {
-        self.inode_allocator.fetch_add(1, Ordering::Relaxed)
+        self.inode_allocator.fetch_add(1, Ordering::Relaxed) as u64
     }
 }
 

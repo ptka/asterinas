@@ -67,6 +67,7 @@ pub(super) fn sys_openat(
     Ok(SyscallReturn::Return(fd.into()))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_open(
     path_addr: Vaddr,
     flags: u32,
@@ -76,6 +77,7 @@ pub(super) fn sys_open(
     sys_openat(AT_FDCWD, path_addr, flags, mode, ctx)
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_creat(path_addr: Vaddr, mode: u16, ctx: &Context) -> Result<SyscallReturn> {
     let flags =
         AccessMode::O_WRONLY as u32 | CreationFlags::O_CREAT.bits() | CreationFlags::O_TRUNC.bits();

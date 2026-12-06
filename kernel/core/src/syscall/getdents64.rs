@@ -17,6 +17,7 @@ use crate::{
     prelude::*,
 };
 
+#[expect(dead_code)]
 pub(super) fn sys_getdents(
     raw_fd: RawFileDesc,
     buf_addr: Vaddr,
@@ -120,6 +121,7 @@ impl<T: DirentSerializer> DirentVisitor for DirentBufferReader<'_, T> {
 }
 
 #[derive(Debug)]
+#[expect(dead_code)]
 struct Dirent {
     inner: DirentInner,
     name: CString,
@@ -127,6 +129,7 @@ struct Dirent {
 
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, Pod)]
+#[expect(dead_code)]
 struct DirentInner {
     d_ino: u64,
     d_off: u64,
@@ -232,7 +235,7 @@ enum DirentType {
     DT_REG = 8,
     DT_LNK = 10,
     DT_SOCK = 12,
-    #[cfg_attr(target_arch = "x86_64", expect(dead_code))]
+    #[expect(dead_code)]
     DT_WHT = 14,
 }
 

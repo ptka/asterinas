@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use aster_rights::{ReadDupOp, ReadOp, ReadWriteOp};
 use aster_util::fixed_str::FixedCStr;
@@ -93,9 +93,9 @@ pub struct PosixThread {
     ns_proxy: Mutex<Option<Arc<NsProxy>>>,
 
     /// The current timer slack value for this thread.
-    timer_slack_ns: AtomicU64,
+    timer_slack_ns: AtomicUsize,
     /// The default timer slack value for this thread.
-    default_timer_slack_ns: AtomicU64,
+    default_timer_slack_ns: AtomicUsize,
 
     // Ptrace
     /// Status of being traced.
@@ -315,12 +315,12 @@ impl PosixThread {
 
     /// Returns the current timer slack value in nanoseconds.
     pub(crate) fn timer_slack_ns(&self) -> u64 {
-        self.timer_slack_ns.load(Ordering::Relaxed)
+        self.timer_slack_ns.load(Ordering::Relaxed) as u64
     }
 
     /// Sets the current timer slack value in nanoseconds.
     pub(crate) fn set_timer_slack_ns(&self, slack_ns: u64) {
-        self.timer_slack_ns.store(slack_ns, Ordering::Relaxed);
+        self.timer_slack_ns.store(slack_ns as usize, Ordering::Relaxed);
     }
 
     /// Resets the current timer slack to the default value.

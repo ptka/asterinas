@@ -84,6 +84,7 @@ pub(super) fn sys_renameat2(
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_renameat(
     old_dirfd: RawFileDesc,
     old_path_addr: Vaddr,
@@ -94,6 +95,7 @@ pub(super) fn sys_renameat(
     sys_renameat2(old_dirfd, old_path_addr, new_dirfd, new_path_addr, 0, ctx)
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_rename(
     old_path_addr: Vaddr,
     new_path_addr: Vaddr,

@@ -2,7 +2,7 @@
 
 use core::{
     fmt::Display,
-    sync::atomic::{AtomicU32, AtomicU64, Ordering},
+    sync::atomic::{AtomicU32, AtomicUsize, Ordering},
     time::Duration,
 };
 
@@ -27,7 +27,7 @@ use crate::{
 pub(crate) struct TimerfdFile {
     clockid: clockid_t,
     timer: Arc<Timer>,
-    ticks: Arc<AtomicU64>,
+    ticks: Arc<AtomicUsize>,
     pollee: Pollee,
     settime_flags: AtomicTFDSetTimeFlags,
     common: FileCommon,
@@ -101,7 +101,7 @@ impl TimerfdFile {
             return_errno_with_message!(Errno::EINVAL, "invalid clock ID");
         }
 
-        let ticks = Arc::new(AtomicU64::new(0));
+        let ticks = Arc::new(AtomicUsize::new(0));
         let pollee = Pollee::new();
 
         let timer = {
@@ -280,7 +280,7 @@ impl FileLike for TimerfdFile {
         Box::new(FdInfo {
             flags,
             clockid: self.clockid,
-            ticks: self.ticks.load(Ordering::Relaxed),
+            ticks: self.ticks.load(Ordering::Relaxed) as u64,
             settime_flags: self.settime_flags.load(Ordering::Relaxed).bits(),
             it_value: timer_guard.expired_time(),
             it_interval: timer_guard.interval(),

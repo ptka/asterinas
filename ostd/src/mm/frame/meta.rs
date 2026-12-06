@@ -44,7 +44,7 @@ use core::{
     fmt::Debug,
     mem::{ManuallyDrop, MaybeUninit},
     ops::Range,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use align_ext::AlignExt;
@@ -66,9 +66,9 @@ use crate::{
 
 /// The maximum number of bytes of the metadata of a frame.
 pub const FRAME_METADATA_MAX_SIZE: usize = META_SLOT_SIZE
-    - size_of::<AtomicU64>()
+    - size_of::<AtomicUsize>()
     - size_of::<FrameMetaVtablePtr>()
-    - size_of::<AtomicU64>();
+    - size_of::<AtomicUsize>();
 /// The maximum alignment in bytes of the metadata of a frame.
 pub const FRAME_METADATA_MAX_ALIGN: usize = META_SLOT_SIZE;
 
@@ -107,7 +107,7 @@ pub(in crate::mm) struct MetaSlot {
     //
     // Other than this field the fields should be `MaybeUninit`.
     // See initialization in `alloc_meta_frames`.
-    pub(super) ref_count: AtomicU64,
+    pub(super) ref_count: AtomicUsize,
     /// The virtual table that indicates the type of the metadata.
     pub(super) vtable_ptr: UnsafeCell<MaybeUninit<FrameMetaVtablePtr>>,
     /// This is only accessed by [`crate::mm::frame::linked_list`].
@@ -118,7 +118,7 @@ pub(in crate::mm) struct MetaSlot {
     /// one relaxed read. Otherwise, if we store it conditionally in `storage`
     /// we would have to ensure that the type is correct before the read, which
     /// costs a synchronization.
-    pub(super) in_list: AtomicU64,
+    pub(super) in_list: AtomicUsize,
 }
 
 pub(super) const REF_COUNT_UNUSED: u64 = u64::MAX;
@@ -240,9 +240,9 @@ impl MetaSlot {
         // `Acquire` pairs with the `Release` in `drop_last_in_place` and ensures the metadata
         // initialization won't be reordered before this memory compare-and-exchange.
         slot.ref_count
-            .compare_exchange(REF_COUNT_UNUSED, 0, Ordering::Acquire, Ordering::Relaxed)
+            .compare_exchange(REF_COUNT_UNUSED as usize, 0, Ordering::Acquire, Ordering::Relaxed)
             .map_err(|val| match val {
-                REF_COUNT_UNIQUE => GetFrameError::Unique,
+                v if v == REF_COUNT_UNIQUE as usize => GetFrameError::Unique,
                 0 => GetFrameError::Busy,
                 _ => GetFrameError::InUse,
             })?;
@@ -254,7 +254,7 @@ impl MetaSlot {
         if as_unique_ptr {
             // No one can create a `Frame` instance directly from the page
             // address, so `Relaxed` is fine here.
-            slot.ref_count.store(REF_COUNT_UNIQUE, Ordering::Relaxed);
+            slot.ref_count.store(REF_COUNT_UNIQUE as usize, Ordering::Relaxed);
         } else {
             // `Release` is used to ensure that the metadata initialization
             // won't be reordered after this memory store.
@@ -271,11 +271,11 @@ impl MetaSlot {
         // Try to increase the reference count for an in-use frame. Otherwise fail.
         loop {
             match slot.ref_count.load(Ordering::Relaxed) {
-                REF_COUNT_UNUSED => return Err(GetFrameError::Unused),
-                REF_COUNT_UNIQUE => return Err(GetFrameError::Unique),
+                v if v == REF_COUNT_UNUSED as usize => return Err(GetFrameError::Unused),
+                v if v == REF_COUNT_UNIQUE as usize => return Err(GetFrameError::Unique),
                 0 => return Err(GetFrameError::Busy),
                 last_ref_cnt => {
-                    if last_ref_cnt >= REF_COUNT_MAX {
+                    if last_ref_cnt >= REF_COUNT_MAX as usize {
                         // See `Self::inc_ref_count` for the explanation.
                         abort();
                     }
@@ -309,9 +309,9 @@ impl MetaSlot {
     /// The caller must have already held a reference to the frame.
     pub(super) unsafe fn inc_ref_count(&self) {
         let last_ref_cnt = self.ref_count.fetch_add(1, Ordering::Relaxed);
-        debug_assert!(last_ref_cnt != 0 && last_ref_cnt != REF_COUNT_UNUSED);
+        debug_assert!(last_ref_cnt != 0 && last_ref_cnt != REF_COUNT_UNUSED as usize);
 
-        if last_ref_cnt >= REF_COUNT_MAX {
+        if last_ref_cnt >= REF_COUNT_MAX as usize {
             // This follows the same principle as the `Arc::clone` implementation to prevent the
             // reference count from overflowing. See also
             // <https://doc.rust-lang.org/std/sync/struct.Arc.html#method.clone>.
@@ -398,7 +398,7 @@ impl MetaSlot {
 
         // `Release` pairs with the `Acquire` in `Frame::from_unused` and ensures
         // `drop_meta_in_place` won't be reordered after this memory store.
-        self.ref_count.store(REF_COUNT_UNUSED, Ordering::Release);
+        self.ref_count.store(REF_COUNT_UNUSED as usize, Ordering::Release);
     }
 
     /// Drops the metadata of a slot in place.
@@ -560,9 +560,9 @@ fn alloc_meta_frames(tot_nr_frames: usize) -> (usize, Paddr) {
         unsafe {
             slot.write(MetaSlot {
                 storage: UnsafeCell::new([0; FRAME_METADATA_MAX_SIZE]),
-                ref_count: AtomicU64::new(REF_COUNT_UNUSED),
+                ref_count: AtomicUsize::new(REF_COUNT_UNUSED as usize),
                 vtable_ptr: UnsafeCell::new(MaybeUninit::uninit()),
-                in_list: AtomicU64::new(0),
+                in_list: AtomicUsize::new(0),
             })
         };
     }

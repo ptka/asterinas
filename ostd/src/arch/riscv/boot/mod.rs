@@ -18,6 +18,9 @@ use crate::{
     mm::paddr_to_vaddr,
 };
 
+#[cfg(target_arch = "riscv32")]
+global_asm!(include_str!("bsp_boot_riscv32.S"));
+#[cfg(target_arch = "riscv64")]
 global_asm!(include_str!("bsp_boot.S"));
 
 /// The Flattened Device Tree of the platform.

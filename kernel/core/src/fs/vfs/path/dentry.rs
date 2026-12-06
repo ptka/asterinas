@@ -1117,8 +1117,8 @@ impl CachedDentry {
 #[cfg(debug_assertions)]
 const NEGATIVE_ENTRY_LIMIT: usize = 10000;
 #[cfg(debug_assertions)]
-static NEGATIVE_ENTRY_COUNTER: core::sync::atomic::AtomicU64 =
-    core::sync::atomic::AtomicU64::new(0);
+static NEGATIVE_ENTRY_COUNTER: core::sync::atomic::AtomicUsize =
+    core::sync::atomic::AtomicUsize::new(0);
 
 impl DentryChildren {
     /// Creates an empty dentry cache.
@@ -1159,7 +1159,7 @@ impl DentryChildren {
         #[cfg(debug_assertions)]
         {
             let new_count = NEGATIVE_ENTRY_COUNTER.fetch_add(1, Ordering::Relaxed) + 1;
-            if new_count > NEGATIVE_ENTRY_LIMIT as u64 {
+            if new_count > NEGATIVE_ENTRY_LIMIT {
                 warn!("number of negative dentries has reached {}", new_count);
             }
         }
@@ -1174,7 +1174,7 @@ impl DentryChildren {
             #[cfg(debug_assertions)]
             {
                 let new_count = NEGATIVE_ENTRY_COUNTER.fetch_add(1, Ordering::Relaxed) + 1;
-                if new_count > NEGATIVE_ENTRY_LIMIT as u64 {
+                if new_count > NEGATIVE_ENTRY_LIMIT {
                     warn!("number of negative dentries has reached {}", new_count);
                 }
             }
@@ -1213,7 +1213,7 @@ impl Drop for DentryChildren {
             .filter(|entry| matches!(entry, CachedDentry::Negative))
             .count();
 
-        NEGATIVE_ENTRY_COUNTER.fetch_sub(negative_count as u64, Ordering::Relaxed);
+        NEGATIVE_ENTRY_COUNTER.fetch_sub(negative_count, Ordering::Relaxed);
     }
 }
 

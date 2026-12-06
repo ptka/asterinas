@@ -185,23 +185,36 @@ impl UserContextApiInternal for UserContext {
             hooks.pre_user_run(&irq_guard);
             self.user_context.run(&irq_guard);
 
-            let scause = riscv::register::scause::read();
-            let Ok(cause) = Trap::<Interrupt, Exception>::try_from(scause.cause()) else {
-                match scause.cause() {
-                    Trap::Interrupt(i) => {
+            let scause_value = super::super::regs::read_scause();
+            let cause_bits = scause_value.cause();
+            
+            // Parse cause bits: high bit indicates interrupt vs exception
+            let cause = if (scause_value.0 & 0x80000000) != 0 {
+                // This is an interrupt - create Trap::Interrupt variant
+                match cause_bits {
+                    0 => Trap::Interrupt(Interrupt::SupervisorSoft),
+                    1 => Trap::Interrupt(Interrupt::SupervisorTimer),
+                    5 => Trap::Interrupt(Interrupt::SupervisorExternal),
+                    _ => {
                         panic!(
                             "Cannot handle unknown interrupt: {:#x?}; trapframe: {:#x?}",
-                            i,
+                            cause_bits,
                             self.as_trap_frame()
                         );
                     }
-                    Trap::Exception(e) => {
-                        crate::info!("Unknown CPU exception in user mode: {:#x?}", e);
+                }
+            } else {
+                // This is an exception - create Trap::Exception variant
+                match super::super::regs::exception_from_code(cause_bits) {
+                    Some(exception) => Trap::Exception(exception),
+                    None => {
+                        crate::info!("Unknown CPU exception in user mode: {:#x?}", cause_bits);
                         self.exception = Some(CpuException::Unknown);
                         break ReturnReason::UserException;
                     }
                 }
             };
+            
             match cause {
                 Trap::Interrupt(interrupt) => {
                     handle_irq(&self.as_trap_frame(), interrupt, PrivilegeLevel::User);
@@ -213,7 +226,7 @@ impl UserContextApiInternal for UserContext {
                     break ReturnReason::UserSyscall;
                 }
                 Trap::Exception(raw_exception) => {
-                    let stval = riscv::register::stval::read();
+                    let stval = super::super::regs::read_stval();
                     drop(irq_guard);
                     let exception = CpuException::new(raw_exception, stval);
                     self.exception = Some(exception);

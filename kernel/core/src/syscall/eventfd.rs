@@ -12,6 +12,7 @@ use crate::{
     prelude::*,
 };
 
+#[expect(dead_code)]
 pub(super) fn sys_eventfd(init_val: u32, ctx: &Context) -> Result<SyscallReturn> {
     debug!("init_val = 0x{:x}", init_val);
 

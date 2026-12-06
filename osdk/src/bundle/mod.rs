@@ -357,6 +357,11 @@ impl Bundle {
             ));
 
             info!("Running QEMU: {qemu_cmd:#?}");
+            println!("QEMU executable: {:?}", action.qemu.path);
+            let args: Vec<_> = action.qemu.args.split_whitespace().collect();
+            println!("QEMU arguments: {:?}", args);
+            let full_command = format!("{} {}", action.qemu.path.display(), action.qemu.args);
+            println!("Full command: {}", full_command);
             let Ok(mut qemu_child) = qemu_cmd.spawn() else {
                 daemon_supervisor.abort(None, Errno::ExecuteCommand);
             };
@@ -387,6 +392,11 @@ impl Bundle {
             }
         } else {
             info!("Running QEMU: {qemu_cmd:#?}");
+            println!("QEMU executable: {:?}", action.qemu.path);
+            let args: Vec<_> = action.qemu.args.split_whitespace().collect();
+            println!("QEMU arguments: {:?}", args);
+            let full_command = format!("{} {}", action.qemu.path.display(), action.qemu.args);
+            println!("Full command: {}", full_command);
             let Ok(mut qemu_child) = qemu_cmd.spawn() else {
                 daemon_supervisor.abort(None, Errno::ExecuteCommand);
             };

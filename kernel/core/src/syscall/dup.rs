@@ -24,6 +24,7 @@ pub(super) fn sys_dup(old_fd: RawFileDesc, ctx: &Context) -> Result<SyscallRetur
     Ok(SyscallReturn::Return(new_fd.into()))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_dup2(
     old_fd: RawFileDesc,
     new_fd: RawFileDesc,

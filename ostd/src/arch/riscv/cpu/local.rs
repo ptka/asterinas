@@ -2,6 +2,21 @@
 
 //! Architecture dependent CPU-local information utilities.
 
+#[cfg(target_arch = "riscv32")]
+pub(crate) fn get_base() -> u32 {
+    let mut gp;
+    // SAFETY: It is safe to read the register containing the CPU-local base.
+    unsafe {
+        core::arch::asm!(
+            "mv {gp}, gp",
+            gp = out(reg) gp,
+            options(preserves_flags, nostack)
+        );
+    }
+    gp
+}
+
+#[cfg(not(target_arch = "riscv32"))]
 pub(crate) fn get_base() -> u64 {
     let mut gp;
     // SAFETY: It is safe to read the register containing the CPU-local base.

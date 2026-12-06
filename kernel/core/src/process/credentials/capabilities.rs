@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
-use atomic_integer_wrapper::define_atomic_version_of_integer_like_type;
 use bitflags::bitflags;
 
 bitflags! {
@@ -106,10 +105,59 @@ impl From<CapSet> for u64 {
     }
 }
 
-define_atomic_version_of_integer_like_type!(CapSet, try_from = true, {
-    #[derive(Debug)]
-    pub(super) struct AtomicCapSet(AtomicU64);
-});
+#[derive(Debug)]
+pub(super) struct AtomicCapSet {
+    bits: AtomicUsize,
+}
+
+impl AtomicCapSet {
+    pub(super) fn new(set: CapSet) -> Self {
+        Self {
+            bits: AtomicUsize::new(set.bits() as usize),
+        }
+    }
+
+    pub(super) fn load(&self, order: Ordering) -> CapSet {
+        CapSet::from_bits_truncate(self.bits.load(order) as u64)
+    }
+
+    pub(super) fn store(&self, val: CapSet, order: Ordering) {
+        self.bits.store(val.bits() as usize, order);
+    }
+
+    #[expect(dead_code)]
+    pub(super) fn swap(&self, val: CapSet, order: Ordering) -> CapSet {
+        CapSet::from_bits_truncate(self.bits.swap(val.bits() as usize, order) as u64)
+    }
+
+    #[expect(dead_code)]
+    pub(super) fn compare_exchange(
+        &self,
+        current: CapSet,
+        new: CapSet,
+        success: Ordering,
+        failure: Ordering,
+    ) -> Result<CapSet, CapSet> {
+        self.bits
+            .compare_exchange(current.bits() as usize, new.bits() as usize, success, failure)
+            .map(|v| CapSet::from_bits_truncate(v as u64))
+            .map_err(|v| CapSet::from_bits_truncate(v as u64))
+    }
+
+    #[expect(dead_code)]
+    pub(super) fn compare_exchange_weak(
+        &self,
+        current: CapSet,
+        new: CapSet,
+        success: Ordering,
+        failure: Ordering,
+    ) -> Result<CapSet, CapSet> {
+        self.bits
+            .compare_exchange_weak(current.bits() as usize, new.bits() as usize, success, failure)
+            .map(|v| CapSet::from_bits_truncate(v as u64))
+            .map_err(|v| CapSet::from_bits_truncate(v as u64))
+    }
+}
 
 impl Clone for AtomicCapSet {
     fn clone(&self) -> Self {

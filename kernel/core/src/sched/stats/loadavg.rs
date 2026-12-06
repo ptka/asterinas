@@ -4,7 +4,7 @@
 //!
 //! Reference: <https://github.com/torvalds/linux/blob/46132e3/kernel/sched/loadavg.c>
 
-use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use aster_util::fixed_point::FixedU32;
 use ostd::{
@@ -33,7 +33,7 @@ const EXP_15: LoadAvgFixed = LoadAvgFixed::from_raw(2037);
 static LOAD_AVG: RwLock<[LoadAvgFixed; 3], LocalIrqDisabled> = RwLock::new([LoadAvgFixed::ZERO; 3]);
 
 /// Next time the load average will be updated (in jiffies).
-static LOAD_AVG_NEXT_UPDATE: AtomicU64 = AtomicU64::new(0);
+static LOAD_AVG_NEXT_UPDATE: AtomicUsize = AtomicUsize::new(0);
 
 /// Returns the calculated load average of the system.
 pub(crate) fn get_loadavg() -> [LoadAvgFixed; 3] {
@@ -52,12 +52,12 @@ where
     let jiffies = timer::Jiffies::elapsed().as_u64();
 
     // Return if the load average was updated less than 5 seconds ago.
-    if jiffies < LOAD_AVG_NEXT_UPDATE.load(Relaxed) {
+    if jiffies < LOAD_AVG_NEXT_UPDATE.load(Relaxed) as u64 {
         return;
     }
 
     // Update the next time the load average will be updated (now + 5sec)
-    LOAD_AVG_NEXT_UPDATE.store(jiffies + LOAD_FREQ, Relaxed);
+    LOAD_AVG_NEXT_UPDATE.store(jiffies as usize + LOAD_FREQ as usize, Relaxed);
 
     // Get the fixed-point representation of the load
     let new_load = LoadAvgFixed::saturating_from_num(get_load());

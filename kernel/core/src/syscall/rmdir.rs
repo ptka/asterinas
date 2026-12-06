@@ -10,6 +10,7 @@ use crate::{
     syscall::constants::MAX_FILENAME_LEN,
 };
 
+#[expect(dead_code)]
 pub(super) fn sys_rmdir(path_addr: Vaddr, ctx: &Context) -> Result<SyscallReturn> {
     do_rmdirat(AT_FDCWD, path_addr, ctx)
 }

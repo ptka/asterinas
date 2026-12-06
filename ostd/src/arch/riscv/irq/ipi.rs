@@ -34,7 +34,7 @@ pub(in crate::arch) unsafe fn init_on_bsp() {
     // SAFETY: Enabling the software interrupts is safe here because this
     // function cannot be called when others can perform IPI-related
     // operations. And it has no side-effects.
-    unsafe { riscv::register::sie::set_ssoft() };
+    unsafe { super::super::regs::set_ssoft_interrupt_enable() };
 }
 
 /// Initializes the IPI-related state on this AP.
@@ -46,7 +46,7 @@ pub(in crate::arch) unsafe fn init_on_bsp() {
 pub(in crate::arch) unsafe fn init_on_ap() {
     // SAFETY: Enabling the software interrupts is safe here due to the same
     // reasons mentioned in `init_on_bsp`.
-    unsafe { riscv::register::sie::set_ssoft() };
+    unsafe { super::super::regs::set_ssoft_interrupt_enable() };
 }
 
 /// Sends a general inter-processor interrupt (IPI) to the specified CPU.

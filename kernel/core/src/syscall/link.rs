@@ -63,6 +63,7 @@ pub(super) fn sys_linkat(
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_link(
     old_path_addr: Vaddr,
     new_path_addr: Vaddr,

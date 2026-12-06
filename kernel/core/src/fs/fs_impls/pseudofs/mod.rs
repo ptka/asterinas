@@ -21,7 +21,7 @@
 //! anonymous device IDs.
 
 use core::{
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
 
@@ -67,7 +67,7 @@ pub(crate) struct NaivePseudoFs {
     _anon_device_id: AnonDeviceId,
     sb: SuperBlock,
     root: Arc<dyn Inode>,
-    inode_allocator: AtomicU64,
+    inode_allocator: AtomicUsize,
     fs_event_subscriber_stats: FsEventSubscriberStats,
 }
 
@@ -119,7 +119,7 @@ impl NaivePseudoFs {
                     weak_fs.clone(),
                     container_dev_id,
                 )),
-                inode_allocator: AtomicU64::new(ROOT_INO + 1),
+                inode_allocator: AtomicUsize::new((ROOT_INO + 1) as usize),
                 fs_event_subscriber_stats: FsEventSubscriberStats::new(),
             })
         })
@@ -144,7 +144,7 @@ impl NaivePseudoFs {
     }
 
     fn alloc_id(&self) -> u64 {
-        self.inode_allocator.fetch_add(1, Ordering::Relaxed)
+        self.inode_allocator.fetch_add(1, Ordering::Relaxed) as u64
     }
 
     pub(super) fn container_dev_id(&self) -> DeviceId {

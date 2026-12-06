@@ -82,6 +82,7 @@ impl timeval_t {
     /// implementation).
     ///
     /// [select]: https://elixir.bootlin.com/linux/v6.10.5/source/fs/select.c#L716
+    #[expect(dead_code)]
     pub(crate) fn normalize(&self) -> Self {
         Self {
             sec: self.sec.wrapping_add(self.usec / USEC_PER_SEC),

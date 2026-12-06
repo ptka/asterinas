@@ -32,6 +32,7 @@ pub(super) fn sys_fstat(
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_stat(
     filename_ptr: Vaddr,
     stat_buf_ptr: Vaddr,
@@ -40,6 +41,7 @@ pub(super) fn sys_stat(
     sys_fstatat(AT_FDCWD, filename_ptr, stat_buf_ptr, 0, ctx)
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_lstat(
     filename_ptr: Vaddr,
     stat_buf_ptr: Vaddr,

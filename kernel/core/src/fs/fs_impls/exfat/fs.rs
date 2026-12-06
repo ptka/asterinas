@@ -6,7 +6,7 @@
 use core::{
     num::NonZeroUsize,
     ops::Range,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use aster_block::{
@@ -52,7 +52,7 @@ pub(crate) struct ExfatFs {
 
     mount_option: ExfatMountOptions,
     //Used for inode allocation.
-    highest_inode_number: AtomicU64,
+    highest_inode_number: AtomicUsize,
 
     //inodes are indexed by their hash_value.
     inodes: RwMutex<HashMap<usize, Arc<ExfatInode>>>,
@@ -85,7 +85,7 @@ impl ExfatFs {
             bitmap: Arc::new(Mutex::new(ExfatBitmap::default())),
             upcase_table: Arc::new(SpinLock::new(ExfatUpcaseTable::empty())),
             mount_option,
-            highest_inode_number: AtomicU64::new(EXFAT_ROOT_INO + 1),
+            highest_inode_number: AtomicUsize::new((EXFAT_ROOT_INO + 1) as usize),
             inodes: RwMutex::new(HashMap::new()),
             fat_cache: RwLock::new(LruCache::<ClusterID, ClusterID>::new(
                 NonZeroUsize::new(FAT_LRU_CACHE_SIZE).unwrap(),
@@ -127,7 +127,7 @@ impl ExfatFs {
     }
 
     pub(super) fn alloc_inode_number(&self) -> Ino {
-        self.highest_inode_number.fetch_add(1, Ordering::Relaxed)
+        self.highest_inode_number.fetch_add(1, Ordering::Relaxed) as u64
     }
 
     pub(super) fn find_opened_inode(&self, hash: usize) -> Option<Arc<ExfatInode>> {

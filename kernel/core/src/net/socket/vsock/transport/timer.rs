@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use alloc::{sync::Arc, vec::Vec};
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use aster_softirq::{BottomHalfDisabled, Taskless};
 use ostd::sync::SpinLock;
@@ -9,14 +9,14 @@ use spin::Once;
 
 use crate::net::socket::vsock::transport::{conn_id::ConnId, space::vsock_space};
 
-static NEXT_GENERATION: AtomicU64 = AtomicU64::new(0);
+static NEXT_GENERATION: AtomicUsize = AtomicUsize::new(0);
 
 /// Returns a unique identifier for a timer event.
 ///
 /// This value wraps around on `u64` overflow, so uniqueness is only guaranteed until the counter
 /// overflows. In practice, that should take long enough to be acceptable here.
 pub(super) fn next_timer_generation() -> u64 {
-    NEXT_GENERATION.fetch_add(1, Ordering::Relaxed)
+    NEXT_GENERATION.fetch_add(1, Ordering::Relaxed) as u64
 }
 
 pub(super) struct TimerEvent {

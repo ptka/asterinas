@@ -28,6 +28,7 @@ pub(super) fn sys_fchown(
     Ok(SyscallReturn::Return(0))
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_chown(
     path_ptr: Vaddr,
     uid: i32,
@@ -37,6 +38,7 @@ pub(super) fn sys_chown(
     sys_fchownat(AT_FDCWD, path_ptr, uid, gid, 0, ctx)
 }
 
+#[expect(dead_code)]
 pub(super) fn sys_lchown(
     path_ptr: Vaddr,
     uid: i32,

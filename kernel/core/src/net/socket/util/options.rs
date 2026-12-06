@@ -2,7 +2,7 @@
 
 use core::{
     ops::RangeInclusive,
-    sync::atomic::{AtomicU32, AtomicU64, Ordering},
+    sync::atomic::{AtomicU32, AtomicUsize, Ordering},
     time::Duration,
 };
 
@@ -301,7 +301,7 @@ impl Clone for SocketTimeouts {
 
 #[derive(Debug, Default)]
 struct DurationCell {
-    seconds: AtomicU64,
+    seconds: AtomicUsize,
     nanoseconds: AtomicU32,
 }
 
@@ -309,7 +309,7 @@ impl DurationCell {
     /// Creates a new duration cell.
     fn new(duration: Duration) -> Self {
         Self {
-            seconds: AtomicU64::new(duration.as_secs()),
+            seconds: AtomicUsize::new(duration.as_secs() as usize),
             nanoseconds: AtomicU32::new(duration.subsec_nanos()),
         }
     }
@@ -319,14 +319,14 @@ impl DurationCell {
     /// The returned value is not guaranteed to be a snapshot of a single previous `store` call.
     fn load(&self) -> Duration {
         Duration::new(
-            self.seconds.load(Ordering::Relaxed),
+            self.seconds.load(Ordering::Relaxed) as u64,
             self.nanoseconds.load(Ordering::Relaxed),
         )
     }
 
     /// Stores a new duration.
     fn store(&self, duration: Duration) {
-        self.seconds.store(duration.as_secs(), Ordering::Relaxed);
+        self.seconds.store(duration.as_secs() as usize, Ordering::Relaxed);
         self.nanoseconds
             .store(duration.subsec_nanos(), Ordering::Relaxed);
     }

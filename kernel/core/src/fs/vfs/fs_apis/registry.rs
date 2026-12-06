@@ -160,6 +160,7 @@ impl<'a> FsCreationCtx<'a> {
     }
 
     /// Returns the task context the creation started from; `None` once a block device replaced it.
+    #[expect(dead_code)]
     pub(in crate::fs) fn ctx(&self) -> Option<&'a Context<'a>> {
         match &self.block_device {
             BlockDeviceResolution::Pending(task_ctx) => Some(*task_ctx),

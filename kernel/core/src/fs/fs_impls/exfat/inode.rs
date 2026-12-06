@@ -202,7 +202,7 @@ impl ExfatInodeInner {
         make_hash_index(
             self.dentry_set_position.0.cluster_id(),
             self.dentry_set_position.1 as u32,
-        )
+        ) as usize
     }
 
     fn get_parent_inode(&self) -> Option<Arc<ExfatInode>> {
@@ -453,7 +453,7 @@ impl ExfatInodeInner {
         if let Some(child_inode) = fs.find_opened_inode(make_hash_index(
             dentry_position.0.cluster_id(),
             dentry_position.1 as u32,
-        )) {
+        ) as usize) {
             // Inode already exists.
             let child_inner = child_inode.inner.read();
 
@@ -546,7 +546,7 @@ impl ExfatInodeInner {
 
             if name_upcase.eq(&target_upcase) {
                 let chain_off = self.start_chain.walk_to_cluster_at_offset(offset)?;
-                let hash = make_hash_index(chain_off.0.cluster_id(), chain_off.1 as u32);
+                let hash = make_hash_index(chain_off.0.cluster_id(), chain_off.1 as u32) as usize;
                 let inode = fs.find_opened_inode(hash).unwrap();
 
                 return Ok(inode.clone());
@@ -1282,7 +1282,7 @@ impl ExfatInode {
         for offset in child_offsets {
             let child_dentry_pos = start_chain.walk_to_cluster_at_offset(offset)?;
             let child_hash =
-                make_hash_index(child_dentry_pos.0.cluster_id(), child_dentry_pos.1 as u32);
+                make_hash_index(child_dentry_pos.0.cluster_id(), child_dentry_pos.1 as u32) as usize;
             let child_inode = inner.fs().find_opened_inode(child_hash).unwrap();
             child_inode.inner.write().parent_hash = new_parent_hash;
         }
@@ -1392,7 +1392,7 @@ impl FileOps for ExfatInode {
 
             if dir_cnt == 0
                 && visitor
-                    .visit(".", inner.ino, inner.inode_type, 0xFFFFFFFFFFFFFFFEusize)
+                    .visit(".", inner.ino, inner.inode_type, usize::MAX - 1)
                     .is_ok()
             {
                 dir_read += 1;
@@ -1404,7 +1404,7 @@ impl FileOps for ExfatInode {
                 let ino = parent_inner.ino;
                 let type_ = parent_inner.inode_type;
                 if visitor
-                    .visit("..", ino, type_, 0xFFFFFFFFFFFFFFFFusize)
+                    .visit("..", ino, type_, usize::MAX)
                     .is_ok()
                 {
                     dir_read += 1;

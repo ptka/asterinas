@@ -188,7 +188,7 @@ impl<M: AnyFrameMeta + ?Sized> TryFrom<Frame<M>> for UniqueFrame<M> {
     fn try_from(frame: Frame<M>) -> Result<Self, Self::Error> {
         match frame.slot().ref_count.compare_exchange(
             1,
-            REF_COUNT_UNIQUE,
+            REF_COUNT_UNIQUE as usize,
             Ordering::Relaxed,
             Ordering::Relaxed,
         ) {

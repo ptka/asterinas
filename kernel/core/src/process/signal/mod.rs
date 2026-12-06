@@ -148,7 +148,7 @@ pub(crate) fn handle_pending_signal(user_ctx: &mut UserContext, ctx: &Context) {
             {
                 #[cfg(target_arch = "x86_64")]
                 const SYSCALL_INSTR_LEN: usize = 2; // syscall
-                #[cfg(target_arch = "riscv64")]
+                #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
                 const SYSCALL_INSTR_LEN: usize = 4; // ecall
                 #[cfg(target_arch = "loongarch64")]
                 const SYSCALL_INSTR_LEN: usize = 4; // syscall
@@ -387,7 +387,7 @@ pub(crate) fn handle_user_signal(
             const UC_FP_XSTATE: u64 = 1 << 0;
             ucontext.uc_flags = UC_FP_XSTATE;
         }
-        target_arch = "riscv64" => {
+        any(target_arch = "riscv32", target_arch = "riscv64") => {
             // Reference:
             // <https://elixir.bootlin.com/linux/v6.17.5/source/arch/riscv/include/uapi/asm/ptrace.h#L94-L98>,
             // <https://elixir.bootlin.com/linux/v6.17.5/source/arch/riscv/include/uapi/asm/ptrace.h#L69-L77>.
@@ -447,7 +447,7 @@ pub(crate) fn handle_user_signal(
         target_arch = "x86_64" => {
             stack_pointer = write_u64_to_user_stack(stack_pointer, retaddr as u64)?;
         }
-        any(target_arch = "riscv64", target_arch = "loongarch64") => {
+        any(target_arch = "riscv32", target_arch = "riscv64", target_arch = "loongarch64") => {
             user_ctx.set_ra(retaddr);
         }
         target_arch = "aarch64" => {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use core::sync::atomic::{AtomicI64, AtomicU32, Ordering};
+use core::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 
 use atomic_integer_wrapper::define_atomic_version_of_integer_like_type;
 use device_id::DeviceId;
@@ -171,13 +171,13 @@ define_atomic_version_of_integer_like_type!(FsFlags, {
 #[derive(Debug)]
 pub(crate) struct FsEventSubscriberStats {
     // The number of subscribers to this file system.
-    num_subscribers: AtomicI64,
+    num_subscribers: AtomicIsize,
 }
 
 impl FsEventSubscriberStats {
     pub(crate) fn new() -> Self {
         Self {
-            num_subscribers: AtomicI64::new(0),
+            num_subscribers: AtomicIsize::new(0),
         }
     }
 
@@ -197,7 +197,7 @@ impl FsEventSubscriberStats {
     pub(crate) fn remove_subscribers(&self, num_subscribers: usize) {
         let subscribers = self
             .num_subscribers
-            .fetch_sub(num_subscribers as i64, Ordering::Release);
+            .fetch_sub(num_subscribers as isize, Ordering::Release);
         debug_assert!(
             subscribers >= 0,
             "the number of subscribers is negative: {} (removed {})",

@@ -8,6 +8,7 @@ use crate::{
     time::{NSEC_PER_SEC, timer::Timeout},
 };
 
+#[expect(dead_code)]
 pub(super) fn sys_alarm(seconds: u32, ctx: &Context) -> Result<SyscallReturn> {
     debug!("seconds = {}", seconds);
 

@@ -155,6 +155,7 @@ impl<T: 'static> CpuLocal<T, StaticStorage<T>> {
     /// Gets access to the underlying value through a raw pointer.
     ///
     /// This method is safe, but using the returned pointer will be unsafe.
+    #[allow(dead_code)]
     pub(crate) fn as_ptr(&self) -> *const T {
         self.storage.as_ptr()
     }

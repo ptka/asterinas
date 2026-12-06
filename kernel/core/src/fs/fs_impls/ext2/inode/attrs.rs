@@ -126,6 +126,7 @@ impl Inode {
     }
 
     /// Returns the last access time.
+    #[expect(dead_code)]
     pub(in ext2) fn atime(&self) -> Duration {
         self.inner.read().atime()
     }
@@ -136,6 +137,7 @@ impl Inode {
     }
 
     /// Returns the last data modification time.
+    #[expect(dead_code)]
     pub(in ext2) fn mtime(&self) -> Duration {
         self.inner.read().mtime()
     }
@@ -146,6 +148,7 @@ impl Inode {
     }
 
     /// Returns the last metadata change time.
+    #[expect(dead_code)]
     pub(in ext2) fn ctime(&self) -> Duration {
         self.inner.read().ctime()
     }

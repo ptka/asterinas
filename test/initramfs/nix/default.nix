@@ -17,6 +17,8 @@ let
   crossSystem.config =
     if target == "x86_64" then
       "x86_64-unknown-linux-gnu"
+    else if target == "riscv32" then
+      "riscv32-unknown-linux-gnu"
     else if target == "riscv64" then
       "riscv64-unknown-linux-gnu"
     else if target == "aarch64" then

@@ -417,18 +417,21 @@ pub(crate) trait Inode: Any + FileOps + Send + Sync {
     fn set_group(&self, self_dentry: &Dentry, gid: Gid) -> Result<()>;
 
     /// Returns the inode's access time.
+    #[expect(dead_code)]
     fn atime(&self) -> Duration;
 
     /// Sets the inode's access time.
     fn set_atime(&self, self_dentry: &Dentry, time: Duration);
 
     /// Returns the inode's modification time.
+    #[expect(dead_code)]
     fn mtime(&self) -> Duration;
 
     /// Sets the inode's modification time.
     fn set_mtime(&self, self_dentry: &Dentry, time: Duration);
 
     /// Returns the inode's metadata-change time.
+    #[expect(dead_code)]
     fn ctime(&self) -> Duration;
 
     /// Sets the inode's metadata-change time.
@@ -750,6 +753,7 @@ impl Debug for dyn Inode {
 pub(crate) struct Extension {
     group1: Once<ThinBox<dyn Any + Send + Sync>>,
     group2: Once<ThinBox<dyn Any + Send + Sync>>,
+    #[expect(dead_code)]
     group3: Once<ThinBox<dyn Any + Send + Sync>>,
 }
 
@@ -774,6 +778,7 @@ impl Extension {
     }
 
     /// Gets the third extension group.
+    #[expect(dead_code)]
     pub(crate) fn group3(&self) -> &Once<ThinBox<dyn Any + Send + Sync>> {
         &self.group3
     }

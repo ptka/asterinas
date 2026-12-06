@@ -3,7 +3,7 @@
 use alloc::{collections::btree_set::BTreeSet, sync::Arc, vec::Vec};
 use core::{
     borrow::Borrow,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use smoltcp::iface::Route;
@@ -176,7 +176,7 @@ impl<E: Ext> PollableIfaceMut<'_, E> {
 
 /// A key to sort sockets by their next poll time.
 pub(crate) struct PollKey {
-    next_poll_at_ms: AtomicU64,
+    next_poll_at_ms: AtomicUsize,
     id: usize,
 }
 
@@ -218,7 +218,7 @@ impl PollKey {
     /// [`Arc::as_ptr`]: alloc::sync::Arc::as_ptr
     pub(crate) fn new(id: usize) -> Self {
         Self {
-            next_poll_at_ms: AtomicU64::new(Self::INACTIVE_VAL),
+            next_poll_at_ms: AtomicUsize::new(Self::INACTIVE_VAL as usize),
             id,
         }
     }
@@ -228,7 +228,7 @@ impl PollKey {
     /// The next poll is active if there are packets to send or a timer is set, in which case the
     /// socket will live in the pending queue.
     pub(crate) fn is_active(&self) -> bool {
-        self.next_poll_at_ms.load(Ordering::Relaxed) != Self::INACTIVE_VAL
+        self.next_poll_at_ms.load(Ordering::Relaxed) != (Self::INACTIVE_VAL as usize)
     }
 }
 
@@ -278,9 +278,9 @@ impl<E: Ext> PendingConnSet<E> {
         let old_poll_at_ms = key.next_poll_at_ms.load(Ordering::Relaxed);
 
         let new_poll_at_ms = match poll_at {
-            smoltcp::socket::PollAt::Now => PollKey::IMMEDIATE_VAL,
-            smoltcp::socket::PollAt::Time(instant) => instant.total_millis() as u64,
-            smoltcp::socket::PollAt::Ingress => PollKey::INACTIVE_VAL,
+            smoltcp::socket::PollAt::Now => PollKey::IMMEDIATE_VAL as usize,
+            smoltcp::socket::PollAt::Time(instant) => instant.total_millis() as usize,
+            smoltcp::socket::PollAt::Ingress => PollKey::INACTIVE_VAL as usize,
         };
 
         // Fast path: There is nothing to update.
@@ -289,7 +289,7 @@ impl<E: Ext> PendingConnSet<E> {
         }
 
         // Remove the socket from the pending queue if it is in the queue.
-        let owned_socket = if old_poll_at_ms != PollKey::INACTIVE_VAL {
+        let owned_socket = if old_poll_at_ms != (PollKey::INACTIVE_VAL as usize) {
             self.0.take(key).unwrap()
         } else {
             PendingTcpConn(socket.clone())
@@ -299,7 +299,7 @@ impl<E: Ext> PendingConnSet<E> {
         key.next_poll_at_ms.store(new_poll_at_ms, Ordering::Relaxed);
 
         // If no new poll is required, do not add the socket to the pending queue.
-        if new_poll_at_ms == PollKey::INACTIVE_VAL {
+        if new_poll_at_ms == (PollKey::INACTIVE_VAL as usize) {
             return NeedIfacePoll::FALSE;
         }
 
@@ -307,7 +307,7 @@ impl<E: Ext> PendingConnSet<E> {
         let inserted = self.0.insert(owned_socket);
         debug_assert!(inserted);
 
-        if new_poll_at_ms < old_poll_at_ms {
+        if (new_poll_at_ms as u64) < (old_poll_at_ms as u64) {
             NeedIfacePoll::TRUE
         } else {
             NeedIfacePoll::FALSE
@@ -316,7 +316,7 @@ impl<E: Ext> PendingConnSet<E> {
 
     fn pop_tcp_before_now(&mut self, now_at_ms: u64) -> Option<Arc<TcpConnectionBg<E>>> {
         if self.0.first().is_some_and(|first| {
-            first.0.poll_key().next_poll_at_ms.load(Ordering::Relaxed) <= now_at_ms
+            (first.0.poll_key().next_poll_at_ms.load(Ordering::Relaxed) as u64) <= now_at_ms
         }) {
             self.0.pop_first().map(|first| {
                 // Reset `next_poll_at_ms` since the socket is no longer in the queue.
@@ -324,7 +324,7 @@ impl<E: Ext> PendingConnSet<E> {
                     .0
                     .poll_key()
                     .next_poll_at_ms
-                    .store(PollKey::INACTIVE_VAL, Ordering::Relaxed);
+                    .store(PollKey::INACTIVE_VAL as usize, Ordering::Relaxed);
                 first.0
             })
         } else {
@@ -335,7 +335,7 @@ impl<E: Ext> PendingConnSet<E> {
     fn next_poll_at_ms(&self) -> Option<u64> {
         self.0
             .first()
-            .map(|first| first.0.poll_key().next_poll_at_ms.load(Ordering::Relaxed))
+            .map(|first| first.0.poll_key().next_poll_at_ms.load(Ordering::Relaxed) as u64)
     }
 }
 
